@@ -8,6 +8,32 @@ A worn edge node that keeps two police partners linked and aware of their surrou
 
 A dedicated device (the **brick**) does the compute and the radio work. Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core. Its capabilities are organized as skills the operator invokes by voice as needed, on top of a few always-on safety guardians (see Operator skills).
 
+## MVP
+
+First build target: **audio logging + partner messaging**. Everything else in this document is deferred until these two work end to end.
+
+**In scope**
+- **Audio logging:** each brick continuously records full-fidelity audio and keeps 100% of it, written append-only in hashed, signed, time-stamped chunks (the tamper-evident chain). On-device transcription produces a running transcript.
+- **Partner messaging:** the operator speaks the proword frame ("[partner], this is me ... over"); the brick transcribes it and sends it as text over the LoRa link, no network. The partner's brick shows it on the display and reads it aloud.
+- Two nodes, so the pair can talk.
+
+**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, officer-down and separation alerts, offline reasoning and the skill router, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
+
+**Hardware for the MVP**
+- Compute: one Jetson Orin per node. The MVP needs only speech-to-text, not the large model, so the cheaper **Orin Nano 8GB** is enough here; the Orin NX 16GB is for later.
+- Radio: one LoRa (Meshtastic) node per brick — the only radio the MVP needs.
+- Time: a GPS receiver for the log's timestamps (receive-only).
+- Interface: prototype the pipeline with a basic headset mic and a screen, then move onto the G2 glasses once their SDK access is confirmed. This keeps the G2 unknown off the critical path.
+
+**Build order**
+1. Capture plus an append-only hashed log on one brick; verify that altering a chunk breaks the chain.
+2. Add on-device transcription and the running transcript.
+3. Detect the proword frame and extract the message.
+4. Send the text over LoRa to the second brick; display and read it aloud on arrival.
+5. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, link range and storage per hour.
+
+**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's display and is read aloud, over LoRa with no network — while both bricks keep a continuous, verifiable log.
+
 ## Architecture
 
 ```
@@ -288,3 +314,4 @@ Everything exists except the integration:
 | 2026-11-29 | Round counting is for after-action review, not real-time use | Overlapping fire, reverb and mic saturation make live counts unreliable; the value is the reviewed record |
 | 2026-11-29 | Add an acoustic positioning aid: correlate heard aircraft with locally received ADS-B to bound location when GPS is denied; needs an onboard SDR | Signals-of-opportunity GPS-denied aid, received off-grid |
 | 2026-11-29 | The kit is a voice-invoked skill platform: always-on guardians plus on-demand skills, routed by the local model | Matches how an officer works, and spins up heavy skills only when needed |
+| 2026-11-29 | MVP is audio logging + partner messaging; everything else is deferred | A minimum slice that proves the off-grid link and the evidence log; prototype on the cheaper Orin Nano |
