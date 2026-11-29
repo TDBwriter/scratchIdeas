@@ -97,6 +97,26 @@ The kit isn't one device but a mesh of nodes of different power, and it uses the
 
 This tiering also answers the worn power-and-thermal problem: the heaviest compute lives in the car, not on the body. It spans the roadmap — the wearable is the POC/Phase 2 node, the car node is the Phase 5 compute hub, and opportunistic devices are the horizon's self-healing mesh.
 
+## Adaptive radio and routing
+
+The messaging layer isn't bound to any one radio. The kit carries several bearers — LoRa, Wi-Fi, Bluetooth, Wi-Fi HaLow, ultra-wideband, and the agency radio — and an agent picks the best one for each message and moment, fails over seamlessly when it drops, and routes to the target by the best path.
+
+**Bearer abstraction.** Messages are sealed and addressed above the radios; the bearer is just transport. The agent chooses it, and the connection and the encryption survive a bearer change — so pivoting radios never weakens security.
+
+**Link assessment.** The agent continuously watches each radio: up or down, signal and noise, bandwidth, latency, loss, power cost, congestion, and who's reachable on it.
+
+**Per-message selection.** It picks by the message's needs against each bearer's traits — a short urgent status over LoRa (long reach, tiny bandwidth is fine), a bulk audio-log sync over Wi-Fi/HaLow near the car, a stealth message over the most covert bearer or held until one is available — balancing range, bandwidth, power, stealth and reliability.
+
+**Automatic PACE.** Each link keeps a Primary / Alternate / Contingency / Emergency ladder, and the agent fails over down it as conditions change — the comms plan an operator would make by hand, maintained automatically, with the session persisting across the hop.
+
+**Best-path routing.** To reach a target the agent routes by the best path — direct, via the partner, via the car node, or via another unit — and, when no path exists now, stores and forwards until one appears (delay-tolerant). "Best target" is also a service choice: a query routes to the node best able to answer it (the car's big model, the repository) — the same route-to-the-best-node logic as the compute offload.
+
+**Opportunistic bearers.** A new radio or network that appears — another unit's car, a fixed station — is assessed and used if it helps, then released when it leaves.
+
+**Stealth and emissions control.** In a covert posture the agent prefers low-probability-of-intercept bearers or goes silent (receive-only), trading reach for a smaller signature.
+
+A cognitive-radio and delay-tolerant-mesh layer: resilient PACE comms over whatever radios are in reach, with no infrastructure.
+
 ## The brick
 
 This is the **wearable tier** of the mesh (see Tiered mesh architecture). In the tiered design the large model lives on the car node, so the wearable can run a lighter board and stay cool.
@@ -148,6 +168,7 @@ Capabilities are either always-on guardians or skills the operator invokes by vo
 | 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | Always-on | 2 |
 | 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | Verbal | 3 (experimental) |
 | 13 | Guided emergency care | Hands-free, voice-paced guidance for trauma (gunshots, cuts, blast, car accidents, falls) and common medical emergencies (cardiac arrest, overdose, seizure, diabetic, stroke, anaphylaxis, burns) from vetted protocols; plain officer terminology; drafts the EMS request on command, times interventions, logs a handoff (see Spells and the second brain) | Verbal | 2 |
+| 14 | Adaptive comms | Chooses the best available radio per message, fails over seamlessly, and routes to the target by the best path — automatic PACE, delay-tolerant (see Adaptive radio and routing) | Always-on | 1 |
 
 ## Operator skills
 
@@ -367,7 +388,7 @@ Aspirational, not committed — the arc from the POC to the full vision. Each ph
 Audio logging and partner messaging on two laptops over an emulated LoRa link. Proves the evidence log and the off-grid link.
 
 **Phase 1 — The link, matured**
-Stealth whisper routing; message reliability under packet loss (acknowledgements, retries, store-and-forward); the preset status codes. Proves the protocol holds up under real LoRa constraints.
+Stealth whisper routing; message reliability under packet loss (acknowledgements, retries, store-and-forward); the preset status codes; the first multi-bearer failover (LoRa plus Wi-Fi) over a bearer-independent message layer (see Adaptive radio and routing). Proves the protocol holds up under real constraints.
 
 **Phase 2 — Onto the brick**
 Move the pipeline to a Jetson, a real LoRa node, and the G2 glasses with headphones. Settle the power and thermal budget and the G2 SDK. The first genuinely worn demo.
@@ -407,6 +428,7 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Medical protocol and sign-off:** which protocol sets for the offline library — trauma (TCCC/TECC) and medical (first-responder/BLS, AHA CPR/AED, naloxone) — and who (a medical director) vets and signs them off?
 - **Distress-beacon timeout:** how long unresponsive before it broadcasts, and how does the operator cancel a false trigger?
 - **Repository sourcing:** which reference sets go in the offline library, and who keeps them current and authoritative?
+- **Bearer set and policy:** which radios the wearable and car node carry, and the selection policy (how range, bandwidth, power, stealth and reliability are weighed) for choosing among them.
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
@@ -444,3 +466,4 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Add guided emergency care ("spare the dying"): hands-free guidance for trauma and common medical emergencies from vetted protocols, in plain officer terms; the operator sends the EMS request, the kit drafts it | Covers what officers actually meet; content curated and cited, not model-generated, and never replaces EMS |
 | 2026-11-29 | Human-in-the-loop: the kit never takes decisive action on its own; everything is operator-invoked and operator-sent. Sole exception: a distress beacon if the operator is incapacitated | A tool to improve performance and survivability, not to operate; accountability stays with the human |
 | 2026-11-29 | Add a broad offline knowledge repository (law, policy, manuals, troubleshooting, ballistics, weapon ID and capabilities, history), cited | Informs in-the-moment decisions, accurate reporting and theory validation, offline |
+| 2026-11-29 | Messaging rides a bearer-independent layer: an agent assesses the available radios, pivots to the best, and routes to the target by the best path (automatic PACE, delay-tolerant) | Keeps connections alive over whatever radios are in reach, with no infrastructure; security survives bearer pivots |
