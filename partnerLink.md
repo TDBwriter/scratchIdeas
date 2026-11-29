@@ -50,9 +50,8 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 
 ## Worn interface
 
-- **Glasses (HUD + microphone):** reading "G2" as the Even Realities G2. The HUD shows partner direction and distance, status codes, presence markers and short messages. The microphone feeds push-to-talk into the brick. The G2 has no camera, which avoids the recording-law and optics problems camera glasses bring. *Confirm the exact model.*
+- **Glasses (HUD + microphones):** the Even Realities G2. The HUD shows partner direction and distance, status codes, presence markers and short messages. Its built-in microphones carry all voice capture — framed messages, the stealth whisper path, and the scene audio for the log. The G2 has no camera, which avoids the recording-law and optics problems camera glasses bring.
 - **Open-ear headphones:** bone-conduction or open-ear, so the officer hears the AI and the partner while keeping both ears on the street.
-- **Contact microphone:** a bone-conduction or throat contact mic (glasses temple or earpiece) captures the officer's own quiet and whispered speech with high noise rejection, for stealth messaging and clean voice capture. The glasses' air mic still records the scene for the log.
 
 ## The phone (optional liaison)
 
@@ -71,7 +70,7 @@ Not load-bearing. Nothing depends on it. When present, it provides:
 | 3 | Separation alert | Warns both partners when they're too far apart, or when the link drops | 1 |
 | 4 | Officer-down alert | Manual button, or automatic on a fall or no movement; partner gets a HUD and vibration alert with last location | 1 |
 | 5 | Quick status | Preset codes sent with a button press (on scene, in pursuit, need backup, all clear) | 1 |
-| 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or subvocalized speech arrives as HUD text only (stealth). See The link | 1 |
+| 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or mouthed speech arrives as HUD text only (stealth). See The link | 1 |
 | 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | 2 |
 | 8 | Silent mode | HUD-only and vibration cues, no audio | 2 |
 | 9 | Offline translation | Basic two-way translation with residents, on the brick | 3 |
@@ -141,7 +140,7 @@ The brick listens for that frame in the continuous audio, parses the addressee a
 | Spoken as | Partner receives |
 |---|---|
 | Normal or shouted | HUD subtitle + spoken aloud in the open-ear headphones |
-| Whispered or subvocalized | HUD text only, no audio (stealth) |
+| Whispered or mouthed | HUD text only, no audio (stealth) |
 
 The HUD always shows subtitles for incoming messages (configurable: always / on request / off). The audio-or-silent choice rides as a one-bit flag with the message.
 
@@ -149,8 +148,7 @@ The HUD always shows subtitles for incoming messages (configurable: always / on 
 
 **Detecting how it was spoken:**
 - Normal vs whisper is detectable from the signal, not just volume: whispered speech has no vocal-fold voicing, so its spectrum differs. A small on-device classifier labels whisper, normal or shout.
-- A contact or bone-conduction microphone (glasses temple or earpiece) captures the wearer's own quiet speech with high signal-to-noise and rejects ambient noise — needed to catch a whisper in a loud scene, and to separate the officer's voice from the environment. Added to the kit.
-- True subvocalization (silent articulation, no sound) can't be caught by any microphone. It needs EMG sensors that read the muscle signals of silent speech (research-grade). A stretch goal with its own hardware; whisper via a contact mic covers most of the stealth need without it.
+- The G2's built-in microphones do all the capture, including the quiet whisper path. "Subvocalized" here means barely-voiced, mouthed speech that still reaches the mic — not truly silent articulation, which only EMG sensors could catch and which is out of scope. How reliably the G2 mics catch a whisper in a loud scene is the thing to validate in testing.
 
 **Prowords as a small grammar:** "over" (send), "out" (end), "say again" (repeat), plus a few status prowords, can be recognized by the same parser for hands-free control on top of plain messages.
 
@@ -179,6 +177,7 @@ For the proof of concept: demo on the bench with a large battery and active cool
 - **Ground truth:** place your own phones, watches and earbuds at known spots, indoors and outdoors. Known positions are the only way to measure accuracy.
 - **Measure:** location error in meters (partner ranging and presence), count accuracy against the known devices, detection range, alert latency, local-model response time, power draw per subsystem, and audio-log storage per shift.
 - **Integrity:** confirm the hash chain detects any edit or deletion, and that the car or partner anchor catches a tampered or missing log.
+- **Stealth path:** measure how reliably the G2 mics separate whisper from normal speech and catch a whisper in a loud scene, since the kit relies on them alone.
 - **Demo:** split screen — the scene on one side, the officer's HUD/map on the other — showing partner positions, presence areas and alerts as they happen.
 
 ## Before real-world use
@@ -205,9 +204,8 @@ Everything exists except the integration:
 ## Open questions
 
 - **Jetson model:** Orin Nano (cheaper, lighter) or Orin NX (more compute for a larger local model)?
-- **Glasses:** confirm Even Realities G2, and whether its HUD and mic are open enough to build on.
+- **Glasses SDK:** does the Even Realities G2 expose its mic stream and HUD to third-party software enough to build on? This is now the main G2 unknown.
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
-- **Stealth input:** is whisper via a contact mic enough, or is silent subvocal (EMG) wanted? EMG adds sensors and complexity.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
 - **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
 
@@ -225,4 +223,5 @@ Everything exists except the integration:
 | 2026-11-29 | Audio log is continuous and kept 100% on the brick, separate from the push-to-talk link | Complete record for the AI, legal audit and after-action review |
 | 2026-11-29 | Audio log is tamper-evident: signed hash chain, externally anchored to the partner and car | Must be provably unaltered for audit and court |
 | 2026-11-29 | Sending uses a radio-proword frame ("you, this is me ... over"); the frame is the send trigger | Deliberate, hands-free send; separates a message from the always-on log |
-| 2026-11-29 | How a message is spoken sets how it is received: normal/shout to audio, whisper/subvocal to HUD text only | Stealth tactical coordination |
+| 2026-11-29 | How a message is spoken sets how it is received: normal/shout to audio, whisper/mouthed to HUD text only | Stealth tactical coordination |
+| 2026-11-29 | The G2's built-in microphones are the only audio input; no contact mic, no EMG | The G2 mics are sufficient, whisper path included; keeps the kit simple. True silent subvocal is out of scope |
