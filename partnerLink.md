@@ -6,7 +6,7 @@ Planning notes for a portfolio proof of concept. Nothing here is implemented yet
 
 A worn edge node that keeps two police partners linked and aware of their surroundings: each other's location, status, alerts, short messages, and signs of other people nearby. It runs entirely on the officer, with no outside resources: no AI services, no cellular or internet, no dependence on agency radio coverage.
 
-A dedicated device (the **brick**) does the compute and the radio work. Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core.
+A dedicated device (the **brick**) does the compute and the radio work. Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core. Its capabilities are organized as skills the operator invokes by voice as needed, on top of a few always-on safety guardians (see Operator skills).
 
 ## Architecture
 
@@ -64,20 +64,39 @@ Not load-bearing. Nothing depends on it. When present, it provides:
 
 ## What it must do
 
-| # | Feature | What it does | Priority |
-|---|---|---|---|
-| 1 | Partner location | Outdoors: GPS shared over the LoRa link. Indoors: ultra-wideband distance and direction to the partner | 1 |
-| 2 | Presence sensing | Hears nearby phones and wearables by Wi-Fi and Bluetooth, maps rough counts and areas (see Signal sensing) | 1 |
-| 3 | Separation alert | Warns both partners when they're too far apart, or when the link drops | 1 |
-| 4 | Officer-down alert | Manual button, or automatic on a fall or no movement; partner gets a HUD and vibration alert with last location | 1 |
-| 5 | Quick status | Preset codes sent with a button press (on scene, in pursuit, need backup, all clear) | 1 |
-| 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or mouthed speech arrives as HUD text only (stealth). See The link | 1 |
-| 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | 2 |
-| 8 | Silent mode | HUD-only and vibration cues, no audio | 2 |
-| 9 | Offline translation | Basic two-way translation with residents, on the brick | 3 |
-| 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | 1 |
-| 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | 2 |
-| 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | 3 (experimental) |
+Capabilities are either always-on guardians or skills the operator invokes by voice (see Operator skills).
+
+| # | Capability | What it does | Mode | Priority |
+|---|---|---|---|---|
+| 1 | Partner location | Outdoors: GPS shared over the LoRa link. Indoors: ultra-wideband distance and direction to the partner | Always-on | 1 |
+| 2 | Presence sensing | Hears nearby phones and wearables by Wi-Fi and Bluetooth, maps rough counts and areas (see Signal sensing) | Verbal | 1 |
+| 3 | Separation alert | Warns both partners when they're too far apart, or when the link drops | Always-on | 1 |
+| 4 | Officer-down alert | Manual button, or automatic on a fall or no movement; partner gets a HUD and vibration alert with last location | Always-on | 1 |
+| 5 | Quick status | Preset codes sent by voice or a button (on scene, in pursuit, need backup, all clear) | Verbal | 1 |
+| 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or mouthed speech arrives as HUD text only (stealth). See The link | Verbal | 1 |
+| 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | Verbal | 2 |
+| 8 | Silent mode | HUD-only and vibration cues, no audio | Verbal | 2 |
+| 9 | Offline translation | Basic two-way translation with residents, on the brick | Verbal | 3 |
+| 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | Always-on | 1 |
+| 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | Always-on | 2 |
+| 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | Verbal | 3 (experimental) |
+
+## Operator skills
+
+The brick is a voice-invoked skill platform. Safety-critical sensing runs in the background on its own; everything else is a skill the operator calls up by voice as needed, and the set is meant to grow.
+
+**Three things the operator's voice can mean,** which the brick tells apart:
+- **To the partner** — the proword frame ("[partner], this is me ... over"): transmit a message (see The link).
+- **To the kit** — a callsign frame ("[kit callsign], scan for devices"): invoke a skill.
+- **To no one** — ambient speech: logged only, nothing sent or invoked.
+
+**Always-on guardians** (never invoked, because they protect the officer): threat-sound and event detection, officer-down, separation and link-loss alerts, and the audio log.
+
+**Verbally-invoked skills** (on demand): get a position fix (aircraft aid), scan for nearby devices, locate the partner, look something up in the offline reference, translate, flag or query the audio log, send a status, toggle stealth, or report the last shot's direction or the round count so far. Each is a tool the local model can run: the operator speaks a request, the model routes it to the right skill, runs it, and reports back on the HUD or in the headphones — HUD-only when in stealth.
+
+**Why this shape:** a few guardians always on, with the heavy skills and the large model spun up only when invoked, keeps the GPU and battery budget down and matches how an officer works — hands and eyes on the scene, calling for a capability the moment it's needed.
+
+**Extensible:** skills are modular, so new ones (another reference set, a new sensor readout) can be added without touching the core.
 
 ## Signal sensing
 
@@ -186,7 +205,7 @@ Correlate heard aircraft with their own broadcasts to bound your location on the
 - **Airplane noise alone, without ADS-B:** sound by itself can't locate you — the aircraft broadcasts are what make the method above work.
 - **Voice-stress or emotion as fact:** unreliable; not treated as evidence.
 
-**Shared caveats:** gunshots clip consumer mics (detect the event, not the fine detail); every always-on model competes for the GPU, another reason for the Orin NX 16GB — small detectors always on, big model on demand.
+**Shared caveats:** gunshots clip consumer mics (detect the event, not the fine detail); the few always-on guardians compete for the GPU while heavier skills and the large model run only when invoked — another reason for the Orin NX 16GB.
 
 ## Why not just a phone
 
@@ -233,6 +252,7 @@ Everything exists except the integration:
 - brick software on the Jetson: ties together the radios, presence fusion, partner ranging, alerts, status, voice pipeline and the offline model
 - the continuous audio log: capture, local transcription, and the tamper-evident hash-chain store with external anchoring
 - the audio-analytics models: gunshot and event detection, direction-of-arrival, speaker ID, and the ADS-B acoustic positioning aid
+- the skill platform: voice-intent routing (partner vs kit vs ambient), the skill registry and interface, and dispatch of results to the HUD and headphones
 - the Wi-Fi/Bluetooth monitor firmware and the three-receiver fusion math
 - the glasses HUD layouts, the proword send parser, the whisper/normal/shout classifier, and the text-to-speech delivery
 - a radio, relay and sensor setup for the patrol car
@@ -245,6 +265,8 @@ Everything exists except the integration:
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
 - **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
+- **Kit callsign:** what word invokes a skill, kept distinct from the partner proword frame and from ambient speech?
+- **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
 
 ## Decisions
@@ -265,3 +287,4 @@ Everything exists except the integration:
 | 2026-11-29 | The G2's built-in microphones are the only audio input; no contact mic, no EMG | The G2 mics are sufficient, whisper path included; keeps the kit simple. True silent subvocal is out of scope |
 | 2026-11-29 | Round counting is for after-action review, not real-time use | Overlapping fire, reverb and mic saturation make live counts unreliable; the value is the reviewed record |
 | 2026-11-29 | Add an acoustic positioning aid: correlate heard aircraft with locally received ADS-B to bound location when GPS is denied; needs an onboard SDR | Signals-of-opportunity GPS-denied aid, received off-grid |
+| 2026-11-29 | The kit is a voice-invoked skill platform: always-on guardians plus on-demand skills, routed by the local model | Matches how an officer works, and spins up heavy skills only when needed |
