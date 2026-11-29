@@ -135,7 +135,7 @@ Capabilities are either always-on guardians or skills the operator invokes by vo
 | 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or mouthed speech arrives as HUD text only (stealth). See The link | Verbal | 1 |
 | 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | Verbal | 2 |
 | 8 | Silent mode | HUD-only and vibration cues, no audio | Verbal | 2 |
-| 9 | Offline translation | Basic two-way translation with residents, on the brick | Verbal | 3 |
+| 9 | Language help | The listener surfaces a non-English speaker's intent as words or phrases on request; full two-way translation when there's time — on the brick | Verbal | 2 |
 | 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | Always-on | 1 |
 | 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | Always-on | 2 |
 | 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | Verbal | 3 (experimental) |
@@ -167,15 +167,17 @@ Operators invoke skills by **casting spells** — magic-word incantations in a s
 
 A few more, to show the vocabulary (open and extensible):
 - **"message"** — send a stealth whisper to the partner (the proword link).
-- **"tongues"** — translation.
+- **"comprehend languages"** — the listener: surface a non-English speaker's intent as a word or phrase, on request.
+- **"tongues"** — full two-way translation when there's time.
 - **"mending"** — pull up the first-aid or hazmat reference.
 - **"scrying"** — show the shared picture, or what the car node and other nodes see.
 
 **New skills these spells draw on**
 - **Weapon identification** (guns, blades): computer vision, so it needs a camera — the optional edge-vision branch (a body-cam or a car-node camera), not the camera-less G2. Flagged because the G2's no-camera choice was deliberate.
 - **Behavior and speech analysis:** the speech side (tone, escalation markers, keywords) runs on the audio already captured; the body-language side needs the camera. It can suggest de-escalation options and flag when an encounter is escalating.
+- **The listener (intent, not translation):** in a language the officer doesn't speak, it surfaces the speaker's likely intent as a single word or phrase on request — enough to establish basic understanding fast — and can suggest a word to say back. Lighter and quicker than full translation, and useful even with only partial language coverage; full translation ("tongues") is the heavier step when there's time.
 - **Report drafting:** aggregates the logged, transcribed conversation into a draft incident report — a big time saver, drafted for a person to review and file.
-- **HQ requests:** composes properly formatted requests — backup, EMT, case updates — and sends them over whatever channel can reach HQ (an agency-radio or dispatch bridge on the car node, or cell when available), queuing them until one is. Formatting is local and always works; delivery needs a bridge (Phase 7).
+- **HQ requests:** composes requests — backup, EMT, case updates — in the formats the existing 911/dispatch systems already transmit and receive, delivered over the officer's existing agency radio, which is already in place. The off-grid mesh carries officer-to-officer traffic; the link to HQ rides the radio that's already there. Formatting is local; delivery uses existing comms, so no new bridge is needed.
 
 **The second brain.** Taken together, these make the kit a cognitive aid: it fuses and triages the flood an operator faces — radio chatter, the shared picture, alerts, sensor data, the live conversation — and surfaces what matters, so the human isn't parsing every channel at once. Reducing overload is the real value.
 
@@ -387,7 +389,7 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
 - **Spell lexicon:** which incantations map to which skills, fixed or agency-customizable, and kept distinct from the partner proword frame and ambient speech?
 - **Weapon-ID camera:** weapon identification needs a camera (the optional edge-vision branch). Add one (body-cam or car-node camera), or leave weapon ID out?
-- **HQ bridge:** which channel carries HQ requests off the mesh — agency-radio gateway, dispatch/CAD, cell — and how do they queue when none is reachable?
+- **HQ formats:** confirm the exact request formats the agency's 911/dispatch and radio accept (CAD codes, NG911/NENA, P25 data), so the kit composes to them. Delivery uses the existing radio, so no new bridge is needed.
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
@@ -420,3 +422,5 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Verbally-invoked skills are cast as "spells" — magic-word incantations in an extensible, agency-customizable lexicon | Memorable, a reliable distinct trigger, fast under stress, shared team vocabulary |
 | 2026-11-29 | Add a perception/analysis layer (weapon ID, behavior/speech analysis, report drafting, HQ requests) and composite spells (e.g. faerie fire) that highlight known threats | Turns the kit into a second brain that triages the operator's incoming information |
 | 2026-11-29 | The analysis layer is advisory only: it never recommends, authorizes or directs force; reports and HQ requests are human-reviewed drafts | Use-of-force judgment stays with the officer; accountability and trust |
+| 2026-11-29 | HQ requests use the formats existing 911/dispatch and agency radio already handle; delivery rides the existing radio, not a new bridge | The link to HQ already exists; the mesh only adds the off-grid officer-to-officer layer |
+| 2026-11-29 | Add a "listener" skill: surface a non-English speaker's intent as single words or phrases on request, short of full translation | Fast, low-cost basic understanding and de-escalation across a language barrier, even with partial language coverage |
