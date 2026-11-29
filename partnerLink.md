@@ -43,6 +43,7 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 | Presence sensing | Wi-Fi NIC in monitor mode (Atheros / MediaTek) + Bluetooth sniffer | Hears nearby devices; full monitor mode, since the brick owns the driver |
 | Partner ranging | Ultra-wideband module | Indoor distance and direction to the partner |
 | Position | GPS receiver + IMU | Location outdoors; dead-reckoning when GPS drops |
+| Flight reception (proposed) | RTL-SDR + antenna (1090 MHz) | Receives aircraft ADS-B directly for the acoustic positioning aid; no network |
 | Power | Hot-swappable battery pack | Runs a shift; the main engineering challenge (see Power and thermal) |
 | Case | Rugged worn enclosure | Protects the board, manages heat, mounts to the vest |
 
@@ -75,6 +76,8 @@ Not load-bearing. Nothing depends on it. When present, it provides:
 | 8 | Silent mode | HUD-only and vibration cues, no audio | 2 |
 | 9 | Offline translation | Basic two-way translation with residents, on the brick | 3 |
 | 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | 1 |
+| 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | 2 |
+| 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | 3 (experimental) |
 
 ## Signal sensing
 
@@ -154,6 +157,37 @@ The HUD always shows subtitles for incoming messages (configurable: always / on 
 
 **Scales past two:** in a pair the addressee is fixed, so the frame mainly marks intent to send. The same "[name], this is [name]" routing extends to a team later.
 
+## Audio analytics
+
+All of these ride on the existing capture and the Jetson — mostly loading another model, not new hardware (the one exception is flagged). The pattern: several small always-on detectors, with the large model invoked on demand.
+
+**Real-time situational awareness**
+- **Gunshot detection:** an impulsive-onset detector plus a small classifier separates shots from backfires, slams and fireworks. Caveat: the G2 mics clip above ~120 dB and a gunshot is 150+ dB, so you reliably detect the event but lose waveform detail on close shots.
+- **Direction of arrival:** if the G2 is a multi-mic array, beamforming gives the bearing to a sound — "shots from your 2 o'clock." With two time-synced bricks, time-difference-of-arrival can localize the origin. The highest-value add; needs the G2 mic count and geometry.
+- **Acoustic events:** one event classifier covers scream, glass break, siren and aggression/yelling, each raising an alert to the partner.
+- **Duress keyword:** an always-on spotter for a distress word triggers a silent officer-down alert, hands-free.
+- **Own-voice and partner-voice ID:** speaker embeddings confirm the wearer is the one speaking (so the proword trigger only fires for them) and recognize the partner.
+
+**After-action review (log enrichment, not live)**
+- **Round counting and rate of fire:** counting detected shots is reliable for single and slow fire but degrades with rapid or automatic fire, reverb and mic saturation. Its value is the reviewed record, not a live count. A weapon-mounted IMU would be the robust path if live counts were ever needed.
+- **Speaker diarization:** labels the audio log by speaker, so the transcript shows who said what.
+
+**GPS-denied positioning aid (experimental)**
+
+Correlate heard aircraft with their own broadcasts to bound your location on the map:
+
+- Aircraft broadcast GPS position and altitude on 1090 MHz (ADS-B). A small onboard software-defined radio (RTL-SDR) receives these directly from the aircraft — no internet, no flight-tracking service — so it stays off-grid, the same as GPS reception.
+- A passing aircraft's sound arrives delayed and Doppler-shifted. The received-frequency curve is a characteristic S-shape whose inflection marks closest approach and whose steepness encodes your distance from the aircraft's ground track (the range-vs-time is a hyperbola). Since the track is known from ADS-B, fitting the acoustic curve solves for a band of possible positions. Several overflights over a few minutes intersect into a generous area.
+- Alternatively, a bearing to the aircraft (from mic-array direction-of-arrival) plus its known position gives a line to you; two bearings give a fix.
+- Limits: needs aircraft overhead (good over cities and flight corridors, nothing in empty country), coarse (hundreds of meters to kilometers, tightening with more overflights), intermittent, and easier in a quiet moment. It bounds dead-reckoning drift; it does not replace GPS. This is "signals of opportunity" navigation, a recognized GPS-denied approach.
+
+**Considered and parked**
+- **Active echolocation:** emitting chirps to map a space breaks the stealth posture and the hardware isn't suited to it. Passive room-size-from-reverberation is a coarse cousin, low priority.
+- **Airplane noise alone, without ADS-B:** sound by itself can't locate you — the aircraft broadcasts are what make the method above work.
+- **Voice-stress or emotion as fact:** unreliable; not treated as evidence.
+
+**Shared caveats:** gunshots clip consumer mics (detect the event, not the fine detail); every always-on model competes for the GPU, another reason for the Orin NX 16GB — small detectors always on, big model on demand.
+
 ## Why not just a phone
 
 Three separate things, often confused. Presence sensing needs all three, and a phone gives you none of the deeper two:
@@ -178,6 +212,8 @@ For the proof of concept: demo on the bench with a large battery and active cool
 - **Measure:** location error in meters (partner ranging and presence), count accuracy against the known devices, detection range, alert latency, local-model response time, power draw per subsystem, and audio-log storage per shift.
 - **Integrity:** confirm the hash chain detects any edit or deletion, and that the car or partner anchor catches a tampered or missing log.
 - **Stealth path:** measure how reliably the G2 mics separate whisper from normal speech and catch a whisper in a loud scene, since the kit relies on them alone.
+- **Threat sounds:** gunshot detection rate and false alarms against recorded impulsive sounds; direction-of-arrival error if the mic array supports it.
+- **Positioning aid:** the area size the aircraft method returns, and whether the true position falls inside it, across overflights.
 - **Demo:** split screen — the scene on one side, the officer's HUD/map on the other — showing partner positions, presence areas and alerts as they happen.
 
 ## Before real-world use
@@ -196,6 +232,7 @@ Everything exists except the integration:
 
 - brick software on the Jetson: ties together the radios, presence fusion, partner ranging, alerts, status, voice pipeline and the offline model
 - the continuous audio log: capture, local transcription, and the tamper-evident hash-chain store with external anchoring
+- the audio-analytics models: gunshot and event detection, direction-of-arrival, speaker ID, and the ADS-B acoustic positioning aid
 - the Wi-Fi/Bluetooth monitor firmware and the three-receiver fusion math
 - the glasses HUD layouts, the proword send parser, the whisper/normal/shout classifier, and the text-to-speech delivery
 - a radio, relay and sensor setup for the patrol car
@@ -207,6 +244,7 @@ Everything exists except the integration:
 - **Glasses SDK:** does the Even Realities G2 expose its mic stream and HUD to third-party software enough to build on? This is now the main G2 unknown.
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
+- **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
 - **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
 
 ## Decisions
@@ -225,3 +263,5 @@ Everything exists except the integration:
 | 2026-11-29 | Sending uses a radio-proword frame ("you, this is me ... over"); the frame is the send trigger | Deliberate, hands-free send; separates a message from the always-on log |
 | 2026-11-29 | How a message is spoken sets how it is received: normal/shout to audio, whisper/mouthed to HUD text only | Stealth tactical coordination |
 | 2026-11-29 | The G2's built-in microphones are the only audio input; no contact mic, no EMG | The G2 mics are sufficient, whisper path included; keeps the kit simple. True silent subvocal is out of scope |
+| 2026-11-29 | Round counting is for after-action review, not real-time use | Overlapping fire, reverb and mic saturation make live counts unreliable; the value is the reviewed record |
+| 2026-11-29 | Add an acoustic positioning aid: correlate heard aircraft with locally received ADS-B to bound location when GPS is denied; needs an onboard SDR | Signals-of-opportunity GPS-denied aid, received off-grid |
