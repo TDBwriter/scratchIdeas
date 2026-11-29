@@ -293,6 +293,43 @@ Everything exists except the integration:
 - a radio, relay and sensor setup for the patrol car
 - an optional phone app for setup and map display
 
+## Development roadmap
+
+Aspirational, not committed — the arc from the POC to the full vision. Each phase stands on its own and could be a stopping point or a demo. The real-world legal and certification gates live in the later phases; the early ones are portfolio-buildable as they stand. For a portfolio, each phase is its own artifact, each more impressive than the last.
+
+**The arc:** POC → mature link → onto the brick → skill platform → guardians and senses → shared picture → positioning and autonomy → hardening and deployment → horizon.
+
+**Phase 0 — Proof of concept** (the MVP above)
+Audio logging and partner messaging on two laptops over an emulated LoRa link. Proves the evidence log and the off-grid link.
+
+**Phase 1 — The link, matured**
+Stealth whisper routing; message reliability under packet loss (acknowledgements, retries, store-and-forward); the preset status codes. Proves the protocol holds up under real LoRa constraints.
+
+**Phase 2 — Onto the brick**
+Move the pipeline to a Jetson, a real LoRa node, and the G2 glasses with headphones. Settle the power and thermal budget and the G2 SDK. The first genuinely worn demo.
+
+**Phase 3 — The skill platform**
+The voice router (partner / kit / ambient), the skill registry, and the first invoked skills (offline reference lookup, position readout). The local model arrives here — the jump to the Orin NX 16GB. Turns the kit from a radio into an assistant.
+
+**Phase 4 — Guardians and senses**
+Always-on officer-down, separation and link-loss alerts; gunshot and threat-sound detection with direction-of-arrival; presence sensing (Wi-Fi/Bluetooth sensor board); UWB indoor partner ranging. The kit starts watching the officer's back on its own.
+
+**Phase 5 — The shared picture**
+Fuse both officers' positions, presence and alerts into one common operating picture on every HUD. Add the patrol-car node (relay, third sensor, charging), scale past two into a team mesh, and emit Cursor-on-Target (CoT) so the picture plugs into ATAK and the wider defense ecosystem.
+
+**Phase 6 — Positioning and autonomy**
+The ADS-B acoustic positioning aid; a full GPS-denied position estimate fusing IMU dead-reckoning with acoustic and RF signals of opportunity. A proactive assistant that watches the picture and surfaces things unprompted ("partner stopped ninety seconds ago," "third siren — something big is forming") — advisory only, never acting on its own.
+
+**Phase 7 — Hardening and deployment**
+FIPS-validated crypto (which unlocks carrying criminal-justice information over the link), key management and provisioning, external anchoring of the log at scale, ruggedization and hot-swap power, and bridges to agency radio, dispatch/CAD and body cameras. Where the real-world legal and certification gates are met.
+
+**Horizon — further daydreams**
+- **Incident reconstruction:** replay an incident from the synchronized multi-node logs — audio, positions, shots and alerts on one timeline — for after-action review, training and court.
+- **Cross-shift analytics:** patterns across many logs, for training and risk insight, with the privacy guardrails that implies.
+- **Other domains:** the platform is domain-agnostic; the skills are the domain layer. Swap the reference set and sensors and it serves search-and-rescue, firefighting (building layouts, hazmat), wilderness teams, event security, or military fireteams.
+- **Self-healing tactical mesh:** fixed and vehicle nodes become infrastructure with dynamic routing — a private, off-grid network that stands up wherever the team goes. (The off-grid mesh of `Binary.md`, in tactical form.)
+- **Optional edge-vision branch:** a camera (body-cam or a separate sensor) adds object and person detection, closing the loop to the original edge-CV concept. Kept optional and flagged, because the G2's no-camera choice was deliberate for privacy and optics.
+
 ## Open questions
 
 - **Jetson model:** Orin Nano (cheaper, lighter) or Orin NX (more compute for a larger local model)?
@@ -325,3 +362,4 @@ Everything exists except the integration:
 | 2026-11-29 | The kit is a voice-invoked skill platform: always-on guardians plus on-demand skills, routed by the local model | Matches how an officer works, and spins up heavy skills only when needed |
 | 2026-11-29 | MVP is audio logging + partner messaging; everything else is deferred | A minimum slice that proves the off-grid link and the evidence log |
 | 2026-11-29 | Prove the MVP in software on commodity devices (laptops or phones); mock the LoRa link with a throttled local channel | No hardware spend to demonstrate; a funder pays for the Jetson, LoRa and glasses once the software is shown |
+| 2026-11-29 | Record an aspirational phased roadmap from POC to full deployment | Keeps the long vision while the MVP stays small; each phase is a demo |
