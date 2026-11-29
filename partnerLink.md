@@ -74,6 +74,7 @@ Not load-bearing. Nothing depends on it. When present, it provides:
 | 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | 2 |
 | 8 | Silent mode | HUD-only and vibration cues, no audio | 2 |
 | 9 | Offline translation | Basic two-way translation with residents, on the brick | 3 |
+| 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | 1 |
 
 ## Signal sensing
 
@@ -99,6 +100,33 @@ Ultra-wideband ranging between bricks (indoors, tens of meters), LoRa signal str
 
 **Design choices:** device identifiers are replaced with per-session codes, so the map shows counts and areas, not identities; every marker carries a confidence level.
 
+## Audio log and chain of custody
+
+Two different audio paths, easy to confuse:
+
+- **The link** (feature 6): push-to-talk. Only what the officer chooses to send goes to the partner, shortened to fit the bandwidth-limited radio.
+- **The log** (feature 10): always on. The brick records continuous, full-fidelity audio locally and keeps 100% of it. Nothing is transmitted; it stays on the brick until offloaded.
+
+**Why keep all of it:**
+- feeds the local model a complete running transcript, so it can answer from anything heard during the shift
+- a complete record for legal audit and after-action review, with no gaps to explain
+
+**Storage is not the constraint.** Audio is small next to video: compressed speech is about 15–20 MB per hour, so an 8-hour shift is well under 200 MB and a 256 GB card holds months. Video would be the opposite; audio-only is cheap to keep in full.
+
+**Tamper-evidence (the part reviewers care about).** For the log to hold up in an audit or in court, it has to be provably unaltered:
+- audio is written append-only in short chunks
+- each chunk is hashed, and each hash includes the previous one — a hash chain, so changing or deleting any chunk breaks every hash after it
+- each chunk is signed with the brick's key and stamped with GPS-derived time
+- the partner's brick and the car node receive the running hash (not the audio), anchoring the record externally so a lost or edited device is detectable
+
+This is the cryptographic-chain idea sketched in `Binary.md` in this repo, applied to an evidence log.
+
+**Offload:** with no network, the log lives on the brick until it docks — in the car or at the station — and syncs to long-term storage there. The car node can also pull audio when an officer is in range, so an officer-down event doesn't lose the record.
+
+**Compute load:** running speech-to-text non-stop is a steady GPU and power draw that competes with the local model. This favors the Orin NX 16GB: headroom to transcribe continuously and answer queries at once. A lighter streaming model can do the live transcript, with the larger model reserved for questions.
+
+**Officer-privacy note:** 100% retention and personal privacy pull against each other (breaks, personal calls). Departments usually allow a mute that itself leaves a logged, tamper-evident gap. Not a factor for the proof of concept; flagged because it always comes up.
+
 ## Why not just a phone
 
 Three separate things, often confused. Presence sensing needs all three, and a phone gives you none of the deeper two:
@@ -120,7 +148,8 @@ For the proof of concept: demo on the bench with a large battery and active cool
 ## Testing and metrics
 
 - **Ground truth:** place your own phones, watches and earbuds at known spots, indoors and outdoors. Known positions are the only way to measure accuracy.
-- **Measure:** location error in meters (partner ranging and presence), count accuracy against the known devices, detection range, alert latency, local-model response time, and power draw per subsystem.
+- **Measure:** location error in meters (partner ranging and presence), count accuracy against the known devices, detection range, alert latency, local-model response time, power draw per subsystem, and audio-log storage per shift.
+- **Integrity:** confirm the hash chain detects any edit or deletion, and that the car or partner anchor catches a tampered or missing log.
 - **Demo:** split screen — the scene on one side, the officer's HUD/map on the other — showing partner positions, presence areas and alerts as they happen.
 
 ## Before real-world use
@@ -128,7 +157,8 @@ For the proof of concept: demo on the bench with a large battery and active cool
 Not a factor for the proof of concept. Kept short because reviewers in this field look for it.
 
 - Criminal justice information (plate, name, records) needs FIPS-validated encryption, which off-the-shelf LoRa encryption isn't.
-- Logs and transcripts can become public records and evidence.
+- Logs and transcripts can become public records and evidence; a 100% audio log makes that larger.
+- Continuous audio recording: two-party-consent and wiretap laws in some states restrict recording private conversations; departments set mute and retention rules.
 - Surveillance law: sensing into homes (Kyllo v. United States, 2001), collecting device identifiers (pen register rules, state laws), city approval of new surveillance technology.
 - Officer health data; department approval for on-duty gear.
 
@@ -137,6 +167,7 @@ Not a factor for the proof of concept. Kept short because reviewers in this fiel
 Everything exists except the integration:
 
 - brick software on the Jetson: ties together the radios, presence fusion, partner ranging, alerts, status, voice pipeline and the offline model
+- the continuous audio log: capture, local transcription, and the tamper-evident hash-chain store with external anchoring
 - the Wi-Fi/Bluetooth monitor firmware and the three-receiver fusion math
 - the glasses HUD layouts and the push-to-talk audio pipeline
 - a radio, relay and sensor setup for the patrol car
@@ -161,3 +192,5 @@ Everything exists except the integration:
 | 2026-11-29 | Portfolio proof of concept; legal review is not a gate | Set by the project owner |
 | 2026-11-29 | Architecture is a dedicated brick, not a phone; Jetson Orin compute | A phone can't do monitor-mode signal sensing; the brick owns the full stack |
 | 2026-11-29 | Interface is Even Realities G2 glasses plus open-ear headphones; phone is an optional liaison | Hands-free HUD and audio; no camera avoids recording-law issues |
+| 2026-11-29 | Audio log is continuous and kept 100% on the brick, separate from the push-to-talk link | Complete record for the AI, legal audit and after-action review |
+| 2026-11-29 | Audio log is tamper-evident: signed hash chain, externally anchored to the partner and car | Must be provably unaltered for audit and court |
