@@ -19,20 +19,29 @@ First build target: **audio logging + partner messaging**. Everything else in th
 
 **Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, officer-down and separation alerts, offline reasoning and the skill router, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
 
-**Hardware for the MVP**
-- Compute: one Jetson Orin per node. The MVP needs only speech-to-text, not the large model, so the cheaper **Orin Nano 8GB** is enough here; the Orin NX 16GB is for later.
-- Radio: one LoRa (Meshtastic) node per brick — the only radio the MVP needs.
-- Time: a GPS receiver for the log's timestamps (receive-only).
-- Interface: prototype the pipeline with a basic headset mic and a screen, then move onto the G2 glasses once their SDK access is confirmed. This keeps the G2 unknown off the critical path.
+**Proof of concept — mock on devices you already have**
+
+The POC runs entirely on two laptops (or phones). No Jetson, LoRa node or glasses needed to demonstrate it. Most of the system is real software; only the radio and the wearable form factor are stood in for:
+
+| Piece | POC | Real part (if funded) |
+|---|---|---|
+| Compute | A laptop or phone | Jetson Orin |
+| The link | A direct local connection (LAN, Bluetooth or Wi-Fi Direct) with a shim that throttles it to LoRa-like limits — tiny payloads, added latency, some packet loss | LoRa (Meshtastic) node |
+| Mic / HUD / audio | Laptop mic, screen and speakers | G2 glasses + open-ear headphones |
+| Transcription, log, hash chain, proword framing | Real, offline | The same code on the brick |
+
+Keep the demo offline end to end — local link, local speech-to-text — so it matches the no-outside-resources thesis. Throttling the link to LoRa's real limits is what makes the POC honest: it proves messages get through under the constraint, not just over a fast wire.
+
+**Production parts (only if funded):** Jetson Orin (Nano for this slice, NX 16GB once the model and skills arrive), a LoRa node per brick, a GPS receiver for timestamps, and the G2 glasses. These are commodity parts — the POC proves the software that drives them, which is the part worth funding.
 
 **Build order**
-1. Capture plus an append-only hashed log on one brick; verify that altering a chunk breaks the chain.
+1. Capture plus an append-only hashed log on one node (a laptop for the POC); verify that altering a chunk breaks the chain.
 2. Add on-device transcription and the running transcript.
 3. Detect the proword frame and extract the message.
-4. Send the text over LoRa to the second brick; display and read it aloud on arrival.
-5. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, link range and storage per hour.
+4. Send the text over the link (emulated for the POC) to the second node; display and read it aloud on arrival.
+5. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, delivery under the emulated link limits, and storage per hour.
 
-**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's display and is read aloud, over LoRa with no network — while both bricks keep a continuous, verifiable log.
+**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's screen and is read aloud, over a direct local link with no network — while both nodes keep a continuous, verifiable log. Shown on two laptops for the POC; the same code targets the brick.
 
 ## Architecture
 
@@ -314,4 +323,5 @@ Everything exists except the integration:
 | 2026-11-29 | Round counting is for after-action review, not real-time use | Overlapping fire, reverb and mic saturation make live counts unreliable; the value is the reviewed record |
 | 2026-11-29 | Add an acoustic positioning aid: correlate heard aircraft with locally received ADS-B to bound location when GPS is denied; needs an onboard SDR | Signals-of-opportunity GPS-denied aid, received off-grid |
 | 2026-11-29 | The kit is a voice-invoked skill platform: always-on guardians plus on-demand skills, routed by the local model | Matches how an officer works, and spins up heavy skills only when needed |
-| 2026-11-29 | MVP is audio logging + partner messaging; everything else is deferred | A minimum slice that proves the off-grid link and the evidence log; prototype on the cheaper Orin Nano |
+| 2026-11-29 | MVP is audio logging + partner messaging; everything else is deferred | A minimum slice that proves the off-grid link and the evidence log |
+| 2026-11-29 | Prove the MVP in software on commodity devices (laptops or phones); mock the LoRa link with a throttled local channel | No hardware spend to demonstrate; a funder pays for the Jetson, LoRa and glasses once the software is shown |
