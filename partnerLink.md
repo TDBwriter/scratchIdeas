@@ -4,9 +4,9 @@ Planning notes for a portfolio proof of concept. Nothing here is implemented yet
 
 ## Goal
 
-A worn edge node that keeps two police partners linked and aware of their surroundings: each other's location, status, alerts, short messages, and signs of other people nearby. It runs entirely on the officer, with no outside resources: no AI services, no cellular or internet, no dependence on agency radio coverage.
+A worn edge node that keeps two police partners linked and aware of their surroundings: each other's location, status, alerts, short messages, and signs of other people nearby. It runs on the officer and the kit's own nodes, with no outside resources: no AI services, no cellular or internet, no dependence on agency radio coverage.
 
-A dedicated device (the **brick**) does the compute and the radio work. Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core. Its capabilities are organized as skills the operator invokes by voice as needed, on top of a few always-on safety guardians (see Operator skills).
+A dedicated wearable device (the **brick**) does the on-body compute and radio work, as one tier of a mesh that reaches a more powerful node in the patrol car (see Tiered mesh architecture). Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core. Its capabilities are organized as skills the operator invokes by voice as needed, on top of a few always-on safety guardians (see Operator skills).
 
 ## Human in the loop
 
@@ -25,7 +25,7 @@ First build target: **audio logging + partner messaging**. Everything else in th
 - **Partner messaging:** the operator speaks the proword frame ("[partner], this is me ... over"); the brick transcribes it and sends it as text over the LoRa link, no network. The partner's brick shows it on the display and reads it aloud.
 - Two nodes, so the pair can talk.
 
-**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, officer-down and separation alerts, offline reasoning and the skill router, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
+**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, the distress beacon and separation alerts, the knowledge repository and the skill router, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
 
 **Proof of concept — mock on devices you already have**
 
@@ -72,6 +72,8 @@ Keep the demo offline end to end — local link, local speech-to-text — so it 
 
         Phone <--- BLE/Wi-Fi ---> brick   (optional liaison: setup, big map, backhaul)
 ```
+
+*The diagram shows one wearable; the full system is a tiered mesh (see Tiered mesh architecture), and the wearable also carries the SDR listed in the brick table.*
 
 **Why a dedicated brick instead of a phone.** Phones can't do the signals work. iPhone and Android sandbox every app and never expose Wi-Fi monitor mode, so an app can't survey nearby devices however it's installed. The brick owns the whole stack down to the antenna: full monitor mode, dedicated AI compute, and radios chosen for the job. See "Why not just a phone" below.
 
@@ -125,7 +127,7 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 
 | Subsystem | Part class | Job |
 |---|---|---|
-| Compute | Jetson Orin Nano / NX | Local language model, speech-to-text, sensor fusion, the map |
+| Compute | Jetson Orin Nano / NX | Small local model, speech-to-text, sensor fusion, the map; the large model lives on the car node |
 | Partner link | LoRa node (Meshtastic) | Encrypted officer-to-officer data in the 915 MHz band, km range |
 | Presence sensing | Wi-Fi NIC in monitor mode (Atheros / MediaTek) + Bluetooth sniffer | Hears nearby devices; full monitor mode, since the brick owns the driver |
 | Partner ranging | Ultra-wideband module | Indoor distance and direction to the partner |
@@ -268,7 +270,7 @@ This is the cryptographic-chain idea sketched in `Binary.md` in this repo, appli
 
 **Offload:** with no network, the log lives on the brick until it docks — in the car or at the station — and syncs to long-term storage there. The car node can also pull audio when an officer is in range, so an officer-down event doesn't lose the record.
 
-**Compute load:** running speech-to-text non-stop is a steady GPU and power draw that competes with the local model. This favors the Orin NX 16GB: headroom to transcribe continuously and answer queries at once. A lighter streaming model can do the live transcript, with the larger model reserved for questions.
+**Compute load:** running speech-to-text non-stop is a steady GPU and power draw. The wearable runs a light streaming transcriber for the live transcript, while the large model's queries go to the car node (see Tiered mesh architecture) — so the heavy work stays off the body.
 
 **Officer-privacy note:** 100% retention and personal privacy pull against each other (breaks, personal calls). Departments usually allow a mute that itself leaves a logged, tamper-evident gap. Not a factor for the proof of concept; flagged because it always comes up.
 
@@ -328,7 +330,7 @@ Correlate heard aircraft with their own broadcasts to bound your location on the
 - **Airplane noise alone, without ADS-B:** sound by itself can't locate you — the aircraft broadcasts are what make the method above work.
 - **Voice-stress or emotion as fact:** unreliable; not treated as evidence.
 
-**Shared caveats:** gunshots clip consumer mics (detect the event, not the fine detail); the few always-on guardians compete for the GPU while heavier skills and the large model run only when invoked — another reason for the Orin NX 16GB.
+**Shared caveats:** gunshots clip consumer mics (detect the event, not the fine detail); the few always-on guardians compete for the wearable's GPU, while heavier skills and the large model run on the car node when invoked (see Tiered mesh architecture).
 
 ## Why not just a phone
 
@@ -421,11 +423,11 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 
 ## Open questions
 
-- **Jetson model:** Orin Nano (cheaper, lighter) or Orin NX (more compute for a larger local model)?
+- **Jetson model per tier:** a light Orin Nano on the wearable and an Orin NX/AGX on the car node, or a different split?
 - **Glasses SDK:** does the Even Realities G2 expose its mic stream and HUD to third-party software enough to build on? This is now the main G2 unknown.
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
-- **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
+- **Onboard SDR:** add an RTL-SDR, or leave it out? It enables both the acoustic positioning aid and communication monitoring; it adds a little weight and an antenna.
 - **Spell lexicon:** which incantations map to which skills, fixed or agency-customizable, and kept distinct from the partner proword frame and ambient speech?
 - **Weapon-ID camera:** weapon identification needs a camera (the optional edge-vision branch). Add one (body-cam or car-node camera), or leave weapon ID out?
 - **HQ formats:** confirm the exact request formats the agency's 911/dispatch and radio accept (CAD codes, NG911/NENA, P25 data), so the kit composes to them. Delivery uses the existing radio, so no new bridge is needed.
