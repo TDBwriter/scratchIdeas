@@ -21,11 +21,16 @@ This shapes the whole design: EMS and HQ requests are drafted for the operator t
 First build target: **audio logging + partner messaging**. Everything else in this document is deferred until these two work end to end.
 
 **In scope**
-- **Audio logging:** each brick continuously records full-fidelity audio and keeps 100% of it, written append-only in hashed, signed, time-stamped chunks (the tamper-evident chain). On-device transcription produces a running transcript.
-- **Partner messaging:** the operator speaks the proword frame ("[partner], this is me ... over"); the brick transcribes it and sends it as text over the LoRa link, no network. The partner's brick shows it on the display and reads it aloud.
+- **Capture and log:** each node continuously records full-fidelity audio and keeps 100% of it.
+- **Transcribe:** on-device speech-to-text produces a running transcript.
+- **Parse and label:** the transcript is structured (turns, timestamps, and who spoke where possible), and relevant details are tagged in it — names, locations, times, vehicle and callsign mentions, and the proword frames. Minimal for the MVP, but the same parsing the later skills build on.
+- **Secure:** the log is written append-only in hashed, signed, time-stamped chunks (the tamper-evident chain), encrypted at rest.
+- **Active-listen messaging:** the node listens continuously for the proword frame ("[partner], this is me ... over"), tells a framed message meant to send from ambient speech that is only logged, transcribes it, and sends it as text over the link (no network) to the partner, who sees it on the display and hears it read aloud.
 - Two nodes, so the pair can talk.
 
-**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, the distress beacon and separation alerts, the knowledge repository and the skill router, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
+**No spell or magic layer in the MVP.** Messaging is the radio comms protocol — the proword frame — only; the "to-the-kit" spell invocation and the skill platform are deferred. The MVP tells apart just two things the operator's voice can mean: a framed message to the partner, and ambient audio to log.
+
+**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, the distress beacon and separation alerts, the knowledge repository, the skill router and the spell/magic invocation layer, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
 
 **Proof of concept — mock on devices you already have**
 
@@ -45,11 +50,12 @@ Keep the demo offline end to end — local link, local speech-to-text — so it 
 **Build order**
 1. Capture plus an append-only hashed log on one node (a laptop for the POC); verify that altering a chunk breaks the chain.
 2. Add on-device transcription and the running transcript.
-3. Detect the proword frame and extract the message.
-4. Send the text over the link (emulated for the POC) to the second node; display and read it aloud on arrival.
-5. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, delivery under the emulated link limits, and storage per hour.
+3. Parse and label the transcript — turns, timestamps, and tagged details.
+4. Active-listen for the proword frame; tell a framed message from ambient speech and extract it.
+5. Send the text over the link (emulated for the POC) to the second node; display and read it aloud on arrival.
+6. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, label accuracy, delivery under the emulated link limits, and storage per hour.
 
-**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's screen and is read aloud, over a direct local link with no network — while both nodes keep a continuous, verifiable log. Shown on two laptops for the POC; the same code targets the brick.
+**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's screen and is read aloud, over a direct local link with no network — while both nodes keep a continuous, labeled, tamper-evident log. Shown on two laptops for the POC; the same code targets the brick.
 
 ## Architecture
 
@@ -475,3 +481,4 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Add a broad offline knowledge repository (law, policy, manuals, troubleshooting, ballistics, weapon ID and capabilities, history), cited | Informs in-the-moment decisions, accurate reporting and theory validation, offline |
 | 2026-11-29 | Messaging rides a bearer-independent layer: an agent assesses the available radios, pivots to the best, and routes to the target by the best path (automatic PACE, delay-tolerant) | Keeps connections alive over whatever radios are in reach, with no infrastructure; security survives bearer pivots |
 | 2026-11-29 | Add communication monitoring ("clairaudience"): triage the operator's own radio traffic (directed-at-us vs overheard) and passively monitor open, unencrypted comms nearby | Cuts the radio noise to what matters, and supports low-key situational awareness; receive-only, unencrypted only, advisory |
+| 2026-11-29 | MVP/POC scope refined: capture, transcribe, parse, label relevant details, secure, and active-listen proword messaging between partners; no spell/magic layer, comms protocol only | The buildable slice and the base for spec-driven development; the parse-and-label groundwork serves later skills |
