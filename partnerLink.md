@@ -130,7 +130,7 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 | Presence sensing | Wi-Fi NIC in monitor mode (Atheros / MediaTek) + Bluetooth sniffer | Hears nearby devices; full monitor mode, since the brick owns the driver |
 | Partner ranging | Ultra-wideband module | Indoor distance and direction to the partner |
 | Position | GPS receiver + IMU | Location outdoors; dead-reckoning when GPS drops |
-| Flight reception (proposed) | RTL-SDR + antenna (1090 MHz) | Receives aircraft ADS-B directly for the acoustic positioning aid; no network |
+| Software-defined radio (proposed) | RTL-SDR + antenna | Receives aircraft ADS-B for the positioning aid, and scans open bands for communication monitoring; receive-only, no network |
 | Power | Hot-swappable battery pack | Runs a shift; the main engineering challenge (see Power and thermal) |
 | Case | Rugged worn enclosure | Protects the board, manages heat, mounts to the vest |
 
@@ -169,6 +169,7 @@ Capabilities are either always-on guardians or skills the operator invokes by vo
 | 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | Verbal | 3 (experimental) |
 | 13 | Guided emergency care | Hands-free, voice-paced guidance for trauma (gunshots, cuts, blast, car accidents, falls) and common medical emergencies (cardiac arrest, overdose, seizure, diabetic, stroke, anaphylaxis, burns) from vetted protocols; plain officer terminology; drafts the EMS request on command, times interventions, logs a handoff (see Spells and the second brain) | Verbal | 2 |
 | 14 | Adaptive comms | Chooses the best available radio per message, fails over seamlessly, and routes to the target by the best path — automatic PACE, delay-tolerant (see Adaptive radio and routing) | Always-on | 1 |
+| 15 | Communication monitoring | Transcribes and triages the operator's own radio traffic (what's directed at us vs overheard, what's relevant), and on request passively monitors open, unencrypted comms nearby for situational awareness — receive-only (see Spells and the second brain) | Both | 2 |
 
 ## Operator skills
 
@@ -204,6 +205,7 @@ A few more, to show the vocabulary (open and extensible):
 - **"identify"** — name a weapon and pull its capabilities (caliber, range, capacity) for reporting and theory validation.
 - **"legend lore"** — query the knowledge repository: law, policy, manuals, ballistics, history.
 - **"scrying"** — show the shared picture, or what the car node and other nodes see.
+- **"clairaudience"** — monitor radio traffic: surface what's for us vs overheard, and passively listen to open comms nearby.
 
 **New skills these spells draw on**
 - **Weapon identification** (guns, blades): computer vision, so it needs a camera — the optional edge-vision branch (a body-cam or a car-node camera), not the camera-less G2. Flagged because the G2's no-camera choice was deliberate.
@@ -213,6 +215,7 @@ A few more, to show the vocabulary (open and extensible):
 - **Report drafting:** aggregates the logged, transcribed conversation into a draft incident report — a big time saver, drafted for a person to review and file.
 - **HQ requests:** composes requests — backup, EMT, case updates — in the formats the existing 911/dispatch systems already transmit and receive, for the operator to send over the agency radio that's already in place. The off-grid mesh carries officer-to-officer traffic; the link to HQ rides the radio that's already there. Formatting is local; delivery uses existing comms, so no new bridge is needed.
 - **Reference repository:** a curated, cited offline library the operator queries by voice — law, department policy and procedure, field and equipment manuals, weapon-malfunction and vehicle troubleshooting, ballistic data charts, weapon identification and capabilities, hazmat, and background and history. It informs decisions in the moment, and accurate reporting and theory validation afterward (a weapon's effective range, a caliber's characteristics). The big corpus lives on the car node, essentials cached on the wearable; everything is cited.
+- **Communication monitoring ("clairaudience"):** two jobs. First, it transcribes and triages the operator's own radio traffic, which runs constantly — surfacing what's directed at the operator or their unit (a callsign match), or relevant to them (their location, a nearby incident, a BOLO match), and letting the rest pass; it tells a call meant for us from traffic we're only overhearing, so a directed call isn't missed in the noise. Second, on request, it passively monitors open, unencrypted radio activity nearby (via the SDR) for situational awareness and low-key investigation — detecting it and, where in the clear, gisting it. **Receive-only and passive: it never transmits, jams, decodes protected traffic, or touches cellular; it only hears what is broadcast in the clear.** It feeds the second brain and is advisory; any investigative use follows legal process.
 
 **The second brain.** Taken together, these make the kit a cognitive aid: it fuses and triages the flood an operator faces — radio chatter, the shared picture, alerts, sensor data, the live conversation — and surfaces what matters, so the human isn't parsing every channel at once. Reducing overload is the real value.
 
@@ -363,6 +366,7 @@ Not a factor for the proof of concept. Kept short because reviewers in this fiel
 - Logs and transcripts can become public records and evidence; a 100% audio log makes that larger.
 - Continuous audio recording: two-party-consent and wiretap laws in some states restrict recording private conversations; departments set mute and retention rules.
 - Surveillance law: sensing into homes (Kyllo v. United States, 2001), collecting device identifiers (pen register rules, state laws), city approval of new surveillance technology.
+- Communications monitoring: intercepting or recording others' radio traffic is limited by wiretap and interception law even when unencrypted; investigative use needs proper authority.
 - Officer health data; department approval for on-duty gear.
 
 ## What gets built
@@ -429,6 +433,7 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Distress-beacon timeout:** how long unresponsive before it broadcasts, and how does the operator cancel a false trigger?
 - **Repository sourcing:** which reference sets go in the offline library, and who keeps them current and authoritative?
 - **Bearer set and policy:** which radios the wearable and car node carry, and the selection policy (how range, bandwidth, power, stealth and reliability are weighed) for choosing among them.
+- **Monitoring scope and law:** which bands and traffic the environmental monitor covers, and the legal process for any investigative use (wiretap and interception limits).
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
@@ -467,3 +472,4 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Human-in-the-loop: the kit never takes decisive action on its own; everything is operator-invoked and operator-sent. Sole exception: a distress beacon if the operator is incapacitated | A tool to improve performance and survivability, not to operate; accountability stays with the human |
 | 2026-11-29 | Add a broad offline knowledge repository (law, policy, manuals, troubleshooting, ballistics, weapon ID and capabilities, history), cited | Informs in-the-moment decisions, accurate reporting and theory validation, offline |
 | 2026-11-29 | Messaging rides a bearer-independent layer: an agent assesses the available radios, pivots to the best, and routes to the target by the best path (automatic PACE, delay-tolerant) | Keeps connections alive over whatever radios are in reach, with no infrastructure; security survives bearer pivots |
+| 2026-11-29 | Add communication monitoring ("clairaudience"): triage the operator's own radio traffic (directed-at-us vs overheard) and passively monitor open, unencrypted comms nearby | Cuts the radio noise to what matters, and supports low-key situational awareness; receive-only, unencrypted only, advisory |
