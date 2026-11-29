@@ -47,6 +47,21 @@ Keep the demo offline end to end — local link, local speech-to-text — so it 
 
 **Production parts (only if funded):** Jetson Orin (Nano for this slice, NX 16GB once the model and skills arrive), a LoRa node per brick, a GPS receiver for timestamps, and the G2 glasses. These are commodity parts — the POC proves the software that drives them, which is the part worth funding.
 
+**Stack (POC) — chosen for fastest delivery**
+
+Python, because it wires these components together fastest and the performance-critical parts run as native code underneath, so there's no speed penalty where it matters:
+
+| Component | Library | Note |
+|---|---|---|
+| Speech-to-text | faster-whisper (CTranslate2) | Fastest local Whisper, CPU or GPU; native under the hood |
+| Audio capture | sounddevice (PortAudio) | Cross-platform mic capture |
+| Parse and label | spaCy (small model) + rules | NER for names/locations/times; regex for callsigns, plates, the proword frames |
+| Secure log | hashlib (SHA-256), cryptography (Ed25519 signing, AES-GCM at rest) | The hash chain, signing and encryption |
+| Transport + shim | asyncio sockets with a throttle/loss shim | Emulates LoRa limits; swaps for the Meshtastic Python API on real hardware |
+| Text-to-speech | Piper | Fast, offline, local |
+
+The hot paths (Whisper, hashing, crypto) are native, so Python's overhead is negligible for the POC. A later Jetson build can move hot paths to C++/TensorRT, but that's Phase 2+, not the POC.
+
 **Build order**
 1. Capture plus an append-only hashed log on one node (a laptop for the POC); verify that altering a chunk breaks the chain.
 2. Add on-device transcription and the running transcript.
@@ -446,7 +461,7 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
 - **Wearable form:** belt/vest, helmet counterweight, or both depending on role?
-- **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
+- **Portfolio:** which role is this aimed at? The POC is Python (fastest to deliver); a later edge build could move hot paths to C++/TensorRT, which the target role would decide.
 
 ## Decisions
 
@@ -482,3 +497,4 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Messaging rides a bearer-independent layer: an agent assesses the available radios, pivots to the best, and routes to the target by the best path (automatic PACE, delay-tolerant) | Keeps connections alive over whatever radios are in reach, with no infrastructure; security survives bearer pivots |
 | 2026-11-29 | Add communication monitoring ("clairaudience"): triage the operator's own radio traffic (directed-at-us vs overheard) and passively monitor open, unencrypted comms nearby | Cuts the radio noise to what matters, and supports low-key situational awareness; receive-only, unencrypted only, advisory |
 | 2026-11-29 | MVP/POC scope refined: capture, transcribe, parse, label relevant details, secure, and active-listen proword messaging between partners; no spell/magic layer, comms protocol only | The buildable slice and the base for spec-driven development; the parse-and-label groundwork serves later skills |
+| 2026-11-29 | POC built in Python, chosen for fastest delivery; performance-critical work runs in native libraries (faster-whisper/CTranslate2, hashlib, cryptography) | Fastest path to a working demo with no runtime penalty where it matters; a later Jetson build can move hot paths to C++/TensorRT |
