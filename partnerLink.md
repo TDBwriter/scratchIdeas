@@ -67,7 +67,31 @@ Keep the demo offline end to end — local link, local speech-to-text — so it 
 
 **Why a dedicated brick instead of a phone.** Phones can't do the signals work. iPhone and Android sandbox every app and never expose Wi-Fi monitor mode, so an app can't survey nearby devices however it's installed. The brick owns the whole stack down to the antenna: full monitor mode, dedicated AI compute, and radios chosen for the job. See "Why not just a phone" below.
 
+## Tiered mesh architecture
+
+The kit isn't one device but a mesh of nodes of different power, and it uses the most capable node it can currently reach — falling back to the wearable when it's on its own.
+
+**Node tiers**
+
+| Tier | Where | Power | Does |
+|---|---|---|---|
+| Wearable | On the officer — belt/vest, or a helmet counterweight | Battery, small | Always-on essentials: audio capture and the tamper-evident log, the LoRa link and proword messaging, the guardians, small-model speech-to-text. Never depends on anything else being reachable. |
+| Car node | The parked patrol car (hundreds of yards is nothing for LoRa) | Vehicle power, no thermal limit | The heavy lifting: the large model, sensor fusion, the shared picture, bulk and long-term storage, relay and range extension, charging. A Jetson NX/AGX or a small server. |
+| Opportunistic | Any capable device that appears on the mesh — another unit's car, a fixed station, a tablet, a drone | Varies | Lends spare compute, storage or bandwidth while in range; released when it leaves. |
+
+**Capability-aware offload.** Nodes advertise what they have — compute, storage, power, sensors, bandwidth. The wearable runs the critical, instant things locally and hands heavy, latency-tolerant work (big-model queries, fusion, archival, the shared picture) to the most capable node in reach. Lose that node and it degrades gracefully to what it can do alone — never silent, just lighter.
+
+**Link tiers.** LoRa reaches the parked car hundreds of yards off, even through walls, but at tiny bandwidth — fine for text queries and answers, position reports, event summaries and hashes, not raw audio. So far from the car you can still ask the big model a question (text out, text back) and share the picture, while the full audio stays on the wearable; near the car, a high-bandwidth radio (Wi-Fi/HaLow) moves the bulk — audio offload, archival, big-model context, firmware. The wearable carries both radios; the car node bridges them and throws a Wi-Fi bubble around itself.
+
+**Why this shape:** the essentials are local, so the officer never loses them; everything heavier gets better the moment a stronger node is in reach; and the network grows out of whatever hardware is nearby. Fog computing with graceful degradation, over an off-grid mesh.
+
+**Helmet-counterweight form:** where a helmet is worn, the wearable rides on the back as the counterweight a front HUD or visor needs anyway — the mass you'd add regardless becomes the compute. On patrol without a helmet, the same node is belt- or vest-worn.
+
+This tiering also answers the worn power-and-thermal problem: the heaviest compute lives in the car, not on the body. It spans the roadmap — the wearable is the POC/Phase 2 node, the car node is the Phase 5 compute hub, and opportunistic devices are the horizon's self-healing mesh.
+
 ## The brick
+
+This is the **wearable tier** of the mesh (see Tiered mesh architecture). In the tiered design the large model lives on the car node, so the wearable can run a lighter board and stay cool.
 
 Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quantized local language model, Whisper speech-to-text, and the sensor-fusion math at once, with CUDA support that most edge AI tooling already targets.
 
@@ -82,7 +106,7 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 | Power | Hot-swappable battery pack | Runs a shift; the main engineering challenge (see Power and thermal) |
 | Case | Rugged worn enclosure | Protects the board, manages heat, mounts to the vest |
 
-**Patrol car:** a mains-powered node with a roof antenna and its own Wi-Fi/Bluetooth sensor. It relays the LoRa link to extend range, adds a third listening point for presence sensing, and charges bricks and batteries.
+**Patrol car (the car node):** a mains-powered node with a roof antenna and its own Wi-Fi/Bluetooth sensor. It relays the LoRa link to extend range, adds a third listening point for presence sensing, charges bricks and batteries, and runs the heavy compute the wearable offloads to — the large model, fusion and bulk storage (see Tiered mesh architecture). A natural home for the ADS-B SDR, too.
 
 ## Worn interface
 
@@ -256,7 +280,7 @@ The brick collapses all three into one device you own: its Wi-Fi hardware and dr
 
 ## Power and thermal (the main challenge)
 
-A Jetson running a language model plus several radios draws real watts and makes heat. On a worn device that means a sizable, hot-swappable battery so a shift never dies mid-call, and a thermal design that doesn't cook against the vest.
+A Jetson running a language model plus several radios draws real watts and makes heat. On a worn device that means a sizable, hot-swappable battery so a shift never dies mid-call, and a thermal design that doesn't cook against the vest. The tiered mesh is the real relief: move the large model to the car node and the wearable runs a lighter board, with far less power and heat on the body (see Tiered mesh architecture).
 
 For the proof of concept: demo on the bench with a large battery and active cooling, and document the wearable power and thermal budget as the known engineering problem. A measured budget reads better than a hand-wave.
 
@@ -339,6 +363,9 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
 - **Kit callsign:** what word invokes a skill, kept distinct from the partner proword frame and from ambient speech?
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
+- **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
+- **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
+- **Wearable form:** belt/vest, helmet counterweight, or both depending on role?
 - **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
 
 ## Decisions
@@ -363,3 +390,4 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | MVP is audio logging + partner messaging; everything else is deferred | A minimum slice that proves the off-grid link and the evidence log |
 | 2026-11-29 | Prove the MVP in software on commodity devices (laptops or phones); mock the LoRa link with a throttled local channel | No hardware spend to demonstrate; a funder pays for the Jetson, LoRa and glasses once the software is shown |
 | 2026-11-29 | Record an aspirational phased roadmap from POC to full deployment | Keeps the long vision while the MVP stays small; each phase is a demo |
+| 2026-11-29 | Architecture is a tiered mesh: a small always-on wearable, a powerful car node, and opportunistic devices; heavy work offloads to the most capable reachable node with graceful degradation | A mobile off-grid network that grows with whatever compute is nearby, without ever losing the essentials; also moves the heavy compute off the body |
