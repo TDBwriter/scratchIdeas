@@ -8,6 +8,14 @@ A worn edge node that keeps two police partners linked and aware of their surrou
 
 A dedicated device (the **brick**) does the compute and the radio work. Glasses and headphones are the officer's interface. A phone is an optional liaison, not the core. Its capabilities are organized as skills the operator invokes by voice as needed, on top of a few always-on safety guardians (see Operator skills).
 
+## Human in the loop
+
+The kit never takes decisive operational action on its own. Every action is invoked and approved by the operator; the kit informs, drafts and guides, but the human acts. It exists to improve performance and survivability, not to operate.
+
+The one exception is recovery: if the operator is incapacitated and unresponsive for a set period, the kit broadcasts a distress call with the last known location so the operator can be found — a dead-man's switch, not an operational decision.
+
+This shapes the whole design: EMS and HQ requests are drafted for the operator to send, never sent automatically; the analysis layer suggests and flags but never decides; nothing is dispatched, triggered or transmitted off the operator's person without the operator, except the distress beacon.
+
 ## MVP
 
 First build target: **audio logging + partner messaging**. Everything else in this document is deferred until these two work end to end.
@@ -130,16 +138,16 @@ Capabilities are either always-on guardians or skills the operator invokes by vo
 | 1 | Partner location | Outdoors: GPS shared over the LoRa link. Indoors: ultra-wideband distance and direction to the partner | Always-on | 1 |
 | 2 | Presence sensing | Hears nearby phones and wearables by Wi-Fi and Bluetooth, maps rough counts and areas (see Signal sensing) | Verbal | 1 |
 | 3 | Separation alert | Warns both partners when they're too far apart, or when the link drops | Always-on | 1 |
-| 4 | Officer-down alert | Manual button, or automatic on a fall or no movement; partner gets a HUD and vibration alert with last location | Always-on | 1 |
+| 4 | Distress beacon | Manual trigger, or — if the operator is unresponsive for a set period — an automatic distress broadcast with the last location so the operator can be recovered. The only action the kit takes on its own | Always-on | 1 |
 | 5 | Quick status | Preset codes sent by voice or a button (on scene, in pursuit, need backup, all clear) | Verbal | 1 |
 | 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or mouthed speech arrives as HUD text only (stealth). See The link | Verbal | 1 |
-| 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | Verbal | 2 |
+| 7 | Knowledge repository | The local model answers from a curated offline library — law and policy, manuals and troubleshooting (clear a weapon jam, field-fix a vehicle), ballistic data, weapon identification and capabilities, hazmat, history — and quotes the source, to inform decisions, reports and theory validation | Verbal | 2 |
 | 8 | Silent mode | HUD-only and vibration cues, no audio | Verbal | 2 |
 | 9 | Language help | The listener surfaces a non-English speaker's intent as words or phrases on request; full two-way translation when there's time — on the brick | Verbal | 2 |
 | 10 | Audio log | Continuous full-fidelity audio recorded and kept on the brick (100%), tamper-evident, for AI context, legal audit and after-action review | Always-on | 1 |
 | 11 | Threat-sound detection | Detects gunshots and other threat sounds (scream, glass break, siren) and, with the mic array, their direction; alerts the partner (see Audio analytics) | Always-on | 2 |
 | 12 | Acoustic positioning aid | In GPS-denied areas, bounds location to a map region by correlating heard aircraft with their ADS-B broadcasts (see Audio analytics) | Verbal | 3 (experimental) |
-| 13 | Guided emergency care | Hands-free, voice-paced guidance for trauma (gunshots, cuts, blast, car accidents, falls) and common medical emergencies (cardiac arrest, overdose, seizure, diabetic, stroke, anaphylaxis, burns) from vetted protocols; plain officer terminology; auto-requests EMS, times interventions, logs a handoff (see Spells and the second brain) | Verbal | 2 |
+| 13 | Guided emergency care | Hands-free, voice-paced guidance for trauma (gunshots, cuts, blast, car accidents, falls) and common medical emergencies (cardiac arrest, overdose, seizure, diabetic, stroke, anaphylaxis, burns) from vetted protocols; plain officer terminology; drafts the EMS request on command, times interventions, logs a handoff (see Spells and the second brain) | Verbal | 2 |
 
 ## Operator skills
 
@@ -150,7 +158,7 @@ The brick is a voice-invoked skill platform. Safety-critical sensing runs in the
 - **To the kit** — a spell: a magic-word incantation ("faerie fire") that invokes one or more skills (see Spells and the second brain).
 - **To no one** — ambient speech: logged only, nothing sent or invoked.
 
-**Always-on guardians** (never invoked, because they protect the officer): threat-sound and event detection, officer-down, separation and link-loss alerts, and the audio log.
+**Always-on guardians** (never invoked, because they protect the officer): threat-sound and event detection, the distress beacon, separation and link-loss alerts, and the audio log. Only the distress beacon ever acts on its own (see Human in the loop).
 
 **Verbally-invoked skills** (on demand): get a position fix (aircraft aid), scan for nearby devices, locate the partner, look something up in the offline reference, translate, flag or query the audio log, send a status, toggle stealth, or report the last shot's direction or the round count so far. Each is a tool the local model can run: the operator speaks a request, the model routes it to the right skill, runs it, and reports back on the HUD or in the headphones — HUD-only when in stealth.
 
@@ -171,16 +179,19 @@ A few more, to show the vocabulary (open and extensible):
 - **"comprehend languages"** — the listener: surface a non-English speaker's intent as a word or phrase, on request.
 - **"tongues"** — full two-way translation when there's time.
 - **"spare the dying"** — hands-free guided emergency care (trauma and medical): state the situation, follow the protocol step by step (see New skills).
-- **"mending"** — quick reference lookup: first aid, hazmat, policy.
+- **"mending"** — field repair and troubleshooting: clear a weapon jam, field-fix a vehicle, fix gear.
+- **"identify"** — name a weapon and pull its capabilities (caliber, range, capacity) for reporting and theory validation.
+- **"legend lore"** — query the knowledge repository: law, policy, manuals, ballistics, history.
 - **"scrying"** — show the shared picture, or what the car node and other nodes see.
 
 **New skills these spells draw on**
 - **Weapon identification** (guns, blades): computer vision, so it needs a camera — the optional edge-vision branch (a body-cam or a car-node camera), not the camera-less G2. Flagged because the G2's no-camera choice was deliberate.
 - **Behavior and speech analysis:** the speech side (tone, escalation markers, keywords) runs on the audio already captured; the body-language side needs the camera. It can suggest de-escalation options and flag when an encounter is escalating.
 - **The listener (intent, not translation):** in a language the officer doesn't speak, it surfaces the speaker's likely intent as a single word or phrase on request — enough to establish basic understanding fast — and can suggest a word to say back. Lighter and quicker than full translation, and useful even with only partial language coverage; full translation ("tongues") is the heavier step when there's time.
-- **Guided emergency care ("spare the dying"):** hands-free guidance across what officers actually meet — trauma (gunshots, cuts and stab wounds, blast injuries, car accidents, falls, assaults) and common medical emergencies (cardiac arrest with CPR/AED, opioid overdose and naloxone, seizures, diabetic episodes, stroke, anaphylaxis, choking, burns). The officer states the situation in plain words ("gunshot to the thigh, unresponsive"; "not breathing"; "found down, blue lips"); a quick primary assessment branches to the right vetted pathway (MARCH / TCCC-TECC for trauma, standard first-responder/BLS protocols for medical), then walks it one verification and one action at a time, paced to the officer's "done / next," read aloud and on the HUD so hands stay on the patient. It speaks and listens in **plain, officer-simplified terms** and maps them to clinical language for the protocol and the handoff. It auto-requests EMS with the location, times interventions (such as tourniquet-on or naloxone time), logs everything, and produces a MIST handoff summary on EMS arrival. **The content comes from a curated, cited protocol library — not free-form from the model — and it supplements the officer's training and EMS, never replaces them.**
+- **Guided emergency care ("spare the dying"):** hands-free guidance across what officers actually meet — trauma (gunshots, cuts and stab wounds, blast injuries, car accidents, falls, assaults) and common medical emergencies (cardiac arrest with CPR/AED, opioid overdose and naloxone, seizures, diabetic episodes, stroke, anaphylaxis, choking, burns). The officer states the situation in plain words ("gunshot to the thigh, unresponsive"; "not breathing"; "found down, blue lips"); a quick primary assessment branches to the right vetted pathway (MARCH / TCCC-TECC for trauma, standard first-responder/BLS protocols for medical), then walks it one verification and one action at a time, paced to the officer's "done / next," read aloud and on the HUD so hands stay on the patient. It speaks and listens in **plain, officer-simplified terms** and maps them to clinical language for the protocol and the handoff. At the operator's word it drafts and sends the EMS request with the location; it times interventions (such as tourniquet-on or naloxone time), logs everything, and produces a MIST handoff summary on EMS arrival. **The content comes from a curated, cited protocol library — not free-form from the model — and it supplements the officer's training and EMS, never replaces them.**
 - **Report drafting:** aggregates the logged, transcribed conversation into a draft incident report — a big time saver, drafted for a person to review and file.
-- **HQ requests:** composes requests — backup, EMT, case updates — in the formats the existing 911/dispatch systems already transmit and receive, delivered over the officer's existing agency radio, which is already in place. The off-grid mesh carries officer-to-officer traffic; the link to HQ rides the radio that's already there. Formatting is local; delivery uses existing comms, so no new bridge is needed.
+- **HQ requests:** composes requests — backup, EMT, case updates — in the formats the existing 911/dispatch systems already transmit and receive, for the operator to send over the agency radio that's already in place. The off-grid mesh carries officer-to-officer traffic; the link to HQ rides the radio that's already there. Formatting is local; delivery uses existing comms, so no new bridge is needed.
+- **Reference repository:** a curated, cited offline library the operator queries by voice — law, department policy and procedure, field and equipment manuals, weapon-malfunction and vehicle troubleshooting, ballistic data charts, weapon identification and capabilities, hazmat, and background and history. It informs decisions in the moment, and accurate reporting and theory validation afterward (a weapon's effective range, a caliber's characteristics). The big corpus lives on the car node, essentials cached on the wearable; everything is cited.
 
 **The second brain.** Taken together, these make the kit a cognitive aid: it fuses and triages the flood an operator faces — radio chatter, the shared picture, alerts, sensor data, the live conversation — and surfaces what matters, so the human isn't parsing every channel at once. Reducing overload is the real value.
 
@@ -365,7 +376,7 @@ Move the pipeline to a Jetson, a real LoRa node, and the G2 glasses with headpho
 The voice router (partner / kit / ambient), the skill registry, and the first invoked skills (offline reference lookup, position readout). The local model arrives here — the jump to the Orin NX 16GB. Turns the kit from a radio into an assistant.
 
 **Phase 4 — Guardians and senses**
-Always-on officer-down, separation and link-loss alerts; gunshot and threat-sound detection with direction-of-arrival; presence sensing (Wi-Fi/Bluetooth sensor board); UWB indoor partner ranging. The kit starts watching the officer's back on its own.
+Always-on distress beacon (officer-down), separation and link-loss alerts; gunshot and threat-sound detection with direction-of-arrival; presence sensing (Wi-Fi/Bluetooth sensor board); UWB indoor partner ranging. The kit starts watching the officer's back on its own.
 
 **Phase 5 — The shared picture**
 Fuse both officers' positions, presence and alerts into one common operating picture on every HUD. Add the patrol-car node (relay, third sensor, charging), scale past two into a team mesh, and emit Cursor-on-Target (CoT) so the picture plugs into ATAK and the wider defense ecosystem.
@@ -394,6 +405,8 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Weapon-ID camera:** weapon identification needs a camera (the optional edge-vision branch). Add one (body-cam or car-node camera), or leave weapon ID out?
 - **HQ formats:** confirm the exact request formats the agency's 911/dispatch and radio accept (CAD codes, NG911/NENA, P25 data), so the kit composes to them. Delivery uses the existing radio, so no new bridge is needed.
 - **Medical protocol and sign-off:** which protocol sets for the offline library — trauma (TCCC/TECC) and medical (first-responder/BLS, AHA CPR/AED, naloxone) — and who (a medical director) vets and signs them off?
+- **Distress-beacon timeout:** how long unresponsive before it broadcasts, and how does the operator cancel a false trigger?
+- **Repository sourcing:** which reference sets go in the offline library, and who keeps them current and authoritative?
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
@@ -428,4 +441,6 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | The analysis layer is advisory only: it never recommends, authorizes or directs force; reports and HQ requests are human-reviewed drafts | Use-of-force judgment stays with the officer; accountability and trust |
 | 2026-11-29 | HQ requests use the formats existing 911/dispatch and agency radio already handle; delivery rides the existing radio, not a new bridge | The link to HQ already exists; the mesh only adds the off-grid officer-to-officer layer |
 | 2026-11-29 | Add a "listener" skill: surface a non-English speaker's intent as single words or phrases on request, short of full translation | Fast, low-cost basic understanding and de-escalation across a language barrier, even with partial language coverage |
-| 2026-11-29 | Add guided emergency care ("spare the dying"): hands-free guidance for trauma and common medical emergencies from vetted protocols, in plain officer terms, auto-requesting EMS and logging a handoff | Covers what officers actually meet; content curated and cited, not model-generated, and never replaces EMS |
+| 2026-11-29 | Add guided emergency care ("spare the dying"): hands-free guidance for trauma and common medical emergencies from vetted protocols, in plain officer terms; the operator sends the EMS request, the kit drafts it | Covers what officers actually meet; content curated and cited, not model-generated, and never replaces EMS |
+| 2026-11-29 | Human-in-the-loop: the kit never takes decisive action on its own; everything is operator-invoked and operator-sent. Sole exception: a distress beacon if the operator is incapacitated | A tool to improve performance and survivability, not to operate; accountability stays with the human |
+| 2026-11-29 | Add a broad offline knowledge repository (law, policy, manuals, troubleshooting, ballistics, weapon ID and capabilities, history), cited | Informs in-the-moment decisions, accurate reporting and theory validation, offline |
