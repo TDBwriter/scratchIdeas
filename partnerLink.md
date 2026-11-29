@@ -52,6 +52,7 @@ Target: **NVIDIA Jetson Orin Nano or Orin NX**. Enough GPU and NPU to run a quan
 
 - **Glasses (HUD + microphone):** reading "G2" as the Even Realities G2. The HUD shows partner direction and distance, status codes, presence markers and short messages. The microphone feeds push-to-talk into the brick. The G2 has no camera, which avoids the recording-law and optics problems camera glasses bring. *Confirm the exact model.*
 - **Open-ear headphones:** bone-conduction or open-ear, so the officer hears the AI and the partner while keeping both ears on the street.
+- **Contact microphone:** a bone-conduction or throat contact mic (glasses temple or earpiece) captures the officer's own quiet and whispered speech with high noise rejection, for stealth messaging and clean voice capture. The glasses' air mic still records the scene for the log.
 
 ## The phone (optional liaison)
 
@@ -70,7 +71,7 @@ Not load-bearing. Nothing depends on it. When present, it provides:
 | 3 | Separation alert | Warns both partners when they're too far apart, or when the link drops | 1 |
 | 4 | Officer-down alert | Manual button, or automatic on a fall or no movement; partner gets a HUD and vibration alert with last location | 1 |
 | 5 | Quick status | Preset codes sent with a button press (on scene, in pursuit, need backup, all clear) | 1 |
-| 6 | Voice messages | Push-to-talk through the glasses mic, transcribed on the brick, shortened to fit the link, read aloud to the partner | 2 |
+| 6 | Voice messages | Spoken in radio-proword form ("you, this is me ... over"); the frame itself sends. Normal or shouted speech is spoken aloud to the partner; whispered or subvocalized speech arrives as HUD text only (stealth). See The link | 1 |
 | 7 | Offline reasoning | The brick's local model answers from documents it stores (statutes, policy, hazmat, first aid) and quotes the source | 2 |
 | 8 | Silent mode | HUD-only and vibration cues, no audio | 2 |
 | 9 | Offline translation | Basic two-way translation with residents, on the brick | 3 |
@@ -104,7 +105,7 @@ Ultra-wideband ranging between bricks (indoors, tens of meters), LoRa signal str
 
 Two different audio paths, easy to confuse:
 
-- **The link** (feature 6): push-to-talk. Only what the officer chooses to send goes to the partner, shortened to fit the bandwidth-limited radio.
+- **The link** (feature 6): a deliberately framed message ("you, this is me ... over"). Only what the officer frames and sends goes to the partner, as text over the bandwidth-limited radio. See The link below.
 - **The log** (feature 10): always on. The brick records continuous, full-fidelity audio locally and keeps 100% of it. Nothing is transmitted; it stays on the brick until offloaded.
 
 **Why keep all of it:**
@@ -126,6 +127,34 @@ This is the cryptographic-chain idea sketched in `Binary.md` in this repo, appli
 **Compute load:** running speech-to-text non-stop is a steady GPU and power draw that competes with the local model. This favors the Orin NX 16GB: headroom to transcribe continuously and answer queries at once. A lighter streaming model can do the live transcript, with the larger model reserved for questions.
 
 **Officer-privacy note:** 100% retention and personal privacy pull against each other (breaks, personal calls). Departments usually allow a mute that itself leaves a logged, tamper-evident gap. Not a factor for the proof of concept; flagged because it always comes up.
+
+## The link: proword send and stealth delivery
+
+Sending is a deliberate radio-style pattern, not an open mic. The officer speaks the frame:
+
+> "[Partner], this is [me]. [message]. Over."
+
+The brick listens for that frame in the continuous audio, parses the addressee and the body, and treats "over" as send. The frame is what separates an intended transmission from everything else the mic hears: the always-on log records all audio, but only a framed message crosses the link. The push-to-talk button stays as a manual alternative.
+
+**How it's spoken sets how it's received:**
+
+| Spoken as | Partner receives |
+|---|---|
+| Normal or shouted | HUD subtitle + spoken aloud in the open-ear headphones |
+| Whispered or subvocalized | HUD text only, no audio (stealth) |
+
+The HUD always shows subtitles for incoming messages (configurable: always / on request / off). The audio-or-silent choice rides as a one-bit flag with the message.
+
+**What travels:** the bandwidth-limited link carries text, not audio — the transcript plus the delivery flag. In normal or shout mode the partner's brick speaks it with text-to-speech; in stealth mode it stays silent on the HUD. (A short compressed audio clip could follow later when a relay allows, but text plus text-to-speech is the baseline and fits LoRa.)
+
+**Detecting how it was spoken:**
+- Normal vs whisper is detectable from the signal, not just volume: whispered speech has no vocal-fold voicing, so its spectrum differs. A small on-device classifier labels whisper, normal or shout.
+- A contact or bone-conduction microphone (glasses temple or earpiece) captures the wearer's own quiet speech with high signal-to-noise and rejects ambient noise — needed to catch a whisper in a loud scene, and to separate the officer's voice from the environment. Added to the kit.
+- True subvocalization (silent articulation, no sound) can't be caught by any microphone. It needs EMG sensors that read the muscle signals of silent speech (research-grade). A stretch goal with its own hardware; whisper via a contact mic covers most of the stealth need without it.
+
+**Prowords as a small grammar:** "over" (send), "out" (end), "say again" (repeat), plus a few status prowords, can be recognized by the same parser for hands-free control on top of plain messages.
+
+**Scales past two:** in a pair the addressee is fixed, so the frame mainly marks intent to send. The same "[name], this is [name]" routing extends to a team later.
 
 ## Why not just a phone
 
@@ -169,7 +198,7 @@ Everything exists except the integration:
 - brick software on the Jetson: ties together the radios, presence fusion, partner ranging, alerts, status, voice pipeline and the offline model
 - the continuous audio log: capture, local transcription, and the tamper-evident hash-chain store with external anchoring
 - the Wi-Fi/Bluetooth monitor firmware and the three-receiver fusion math
-- the glasses HUD layouts and the push-to-talk audio pipeline
+- the glasses HUD layouts, the proword send parser, the whisper/normal/shout classifier, and the text-to-speech delivery
 - a radio, relay and sensor setup for the patrol car
 - an optional phone app for setup and map display
 
@@ -178,6 +207,7 @@ Everything exists except the integration:
 - **Jetson model:** Orin Nano (cheaper, lighter) or Orin NX (more compute for a larger local model)?
 - **Glasses:** confirm Even Realities G2, and whether its HUD and mic are open enough to build on.
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
+- **Stealth input:** is whisper via a contact mic enough, or is silent subvocal (EMG) wanted? EMG adds sensors and complexity.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
 - **Portfolio:** which role is this aimed at, and in which main language? That decides which parts to build in depth.
 
@@ -194,3 +224,5 @@ Everything exists except the integration:
 | 2026-11-29 | Interface is Even Realities G2 glasses plus open-ear headphones; phone is an optional liaison | Hands-free HUD and audio; no camera avoids recording-law issues |
 | 2026-11-29 | Audio log is continuous and kept 100% on the brick, separate from the push-to-talk link | Complete record for the AI, legal audit and after-action review |
 | 2026-11-29 | Audio log is tamper-evident: signed hash chain, externally anchored to the partner and car | Must be provably unaltered for audit and court |
+| 2026-11-29 | Sending uses a radio-proword frame ("you, this is me ... over"); the frame is the send trigger | Deliberate, hands-free send; separates a message from the always-on log |
+| 2026-11-29 | How a message is spoken sets how it is received: normal/shout to audio, whisper/subvocal to HUD text only | Stealth tactical coordination |
