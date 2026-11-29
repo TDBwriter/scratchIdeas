@@ -283,7 +283,7 @@ All of these ride on the existing capture and the Jetson — mostly loading anot
 - **Gunshot detection:** an impulsive-onset detector plus a small classifier separates shots from backfires, slams and fireworks. Caveat: the G2 mics clip above ~120 dB and a gunshot is 150+ dB, so you reliably detect the event but lose waveform detail on close shots.
 - **Direction of arrival:** if the G2 is a multi-mic array, beamforming gives the bearing to a sound — "shots from your 2 o'clock." With two time-synced bricks, time-difference-of-arrival can localize the origin. The highest-value add; needs the G2 mic count and geometry.
 - **Acoustic events:** one event classifier covers scream, glass break, siren and aggression/yelling, each raising an alert to the partner.
-- **Duress keyword:** an always-on spotter for a distress word triggers a silent officer-down alert, hands-free.
+- **Duress keyword:** an always-on spotter for a distress word triggers the distress beacon silently, hands-free — operator-initiated, so human-in-the-loop.
 - **Own-voice and partner-voice ID:** speaker embeddings confirm the wearer is the one speaking (so the proword trigger only fires for them) and recognize the partner.
 
 **After-action review (log enrichment, not live)**
