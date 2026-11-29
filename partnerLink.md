@@ -146,7 +146,7 @@ The brick is a voice-invoked skill platform. Safety-critical sensing runs in the
 
 **Three things the operator's voice can mean,** which the brick tells apart:
 - **To the partner** — the proword frame ("[partner], this is me ... over"): transmit a message (see The link).
-- **To the kit** — a callsign frame ("[kit callsign], scan for devices"): invoke a skill.
+- **To the kit** — a spell: a magic-word incantation ("faerie fire") that invokes one or more skills (see Spells and the second brain).
 - **To no one** — ambient speech: logged only, nothing sent or invoked.
 
 **Always-on guardians** (never invoked, because they protect the officer): threat-sound and event detection, officer-down, separation and link-loss alerts, and the audio log.
@@ -156,6 +156,30 @@ The brick is a voice-invoked skill platform. Safety-critical sensing runs in the
 **Why this shape:** a few guardians always on, with the heavy skills and the large model spun up only when invoked, keeps the GPU and battery budget down and matches how an officer works — hands and eyes on the scene, calling for a capability the moment it's needed.
 
 **Extensible:** skills are modular, so new ones (another reference set, a new sensor readout) can be added without touching the core.
+
+## Spells and the second brain
+
+Operators invoke skills by **casting spells** — magic-word incantations in a shared lexicon ("faerie fire," "message," "mending"). It isn't only flavor: a fixed incantation is a distinctive trigger the voice router catches without false fires in ordinary speech, it's fast and unambiguous under stress, and it gives a team a compact shared vocabulary. Agencies can rename the lexicon to their own; the mechanism is the same.
+
+**Spells compose skills.** A simple spell invokes one skill; a powerful one orchestrates several. The headline example:
+
+> **"Cast faerie fire"** → the UI outlines every known threat in view, each flagged by whichever skill found it: weapon identification (a gun or blade seen), the behavior-and-speech analysis, or the guardians (a gunshot's bearing, a presence cluster). One word composes several skills into a single highlighted picture. (In the game, faerie fire outlines creatures and strips their concealment — the same idea: reveal what's hidden.)
+
+A few more, to show the vocabulary (open and extensible):
+- **"message"** — send a stealth whisper to the partner (the proword link).
+- **"tongues"** — translation.
+- **"mending"** — pull up the first-aid or hazmat reference.
+- **"scrying"** — show the shared picture, or what the car node and other nodes see.
+
+**New skills these spells draw on**
+- **Weapon identification** (guns, blades): computer vision, so it needs a camera — the optional edge-vision branch (a body-cam or a car-node camera), not the camera-less G2. Flagged because the G2's no-camera choice was deliberate.
+- **Behavior and speech analysis:** the speech side (tone, escalation markers, keywords) runs on the audio already captured; the body-language side needs the camera. It can suggest de-escalation options and flag when an encounter is escalating.
+- **Report drafting:** aggregates the logged, transcribed conversation into a draft incident report — a big time saver, drafted for a person to review and file.
+- **HQ requests:** composes properly formatted requests — backup, EMT, case updates — and sends them over whatever channel can reach HQ (an agency-radio or dispatch bridge on the car node, or cell when available), queuing them until one is. Formatting is local and always works; delivery needs a bridge (Phase 7).
+
+**The second brain.** Taken together, these make the kit a cognitive aid: it fuses and triages the flood an operator faces — radio chatter, the shared picture, alerts, sensor data, the live conversation — and surfaces what matters, so the human isn't parsing every channel at once. Reducing overload is the real value.
+
+**Boundaries.** This layer informs; it never decides. It can suggest de-escalation and flag that an encounter is escalating, but it never recommends, authorizes or directs force — that judgment is the officer's alone. An escalation flag is an alert to the human, not a determination, and the kit records that it was advisory. Reports and HQ requests are drafts a person reviews and sends. These are hard limits, not preferences.
 
 ## Signal sensing
 
@@ -342,7 +366,7 @@ Always-on officer-down, separation and link-loss alerts; gunshot and threat-soun
 Fuse both officers' positions, presence and alerts into one common operating picture on every HUD. Add the patrol-car node (relay, third sensor, charging), scale past two into a team mesh, and emit Cursor-on-Target (CoT) so the picture plugs into ATAK and the wider defense ecosystem.
 
 **Phase 6 — Positioning and autonomy**
-The ADS-B acoustic positioning aid; a full GPS-denied position estimate fusing IMU dead-reckoning with acoustic and RF signals of opportunity. A proactive assistant that watches the picture and surfaces things unprompted ("partner stopped ninety seconds ago," "third siren — something big is forming") — advisory only, never acting on its own.
+The ADS-B acoustic positioning aid; a full GPS-denied position estimate fusing IMU dead-reckoning with acoustic and RF signals of opportunity. A proactive assistant that watches the picture and surfaces things unprompted ("partner stopped ninety seconds ago," "third siren — something big is forming") — advisory only, never acting on its own. This is the **second brain**: triaging the flood of incoming information and surfacing what matters (see Spells and the second brain).
 
 **Phase 7 — Hardening and deployment**
 FIPS-validated crypto (which unlocks carrying criminal-justice information over the link), key management and provisioning, external anchoring of the log at scale, ruggedization and hot-swap power, and bridges to agency radio, dispatch/CAD and body cameras. Where the real-world legal and certification gates are met.
@@ -352,7 +376,7 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Cross-shift analytics:** patterns across many logs, for training and risk insight, with the privacy guardrails that implies.
 - **Other domains:** the platform is domain-agnostic; the skills are the domain layer. Swap the reference set and sensors and it serves search-and-rescue, firefighting (building layouts, hazmat), wilderness teams, event security, or military fireteams.
 - **Self-healing tactical mesh:** fixed and vehicle nodes become infrastructure with dynamic routing — a private, off-grid network that stands up wherever the team goes. (The off-grid mesh of `Binary.md`, in tactical form.)
-- **Optional edge-vision branch:** a camera (body-cam or a separate sensor) adds object and person detection, closing the loop to the original edge-CV concept. Kept optional and flagged, because the G2's no-camera choice was deliberate for privacy and optics.
+- **Optional edge-vision branch:** a camera (body-cam or a separate sensor) adds object and person detection, closing the loop to the original edge-CV concept. This branch is also where **weapon identification** (guns, blades) lives. Kept optional and flagged, because the G2's no-camera choice was deliberate for privacy and optics.
 
 ## Open questions
 
@@ -361,7 +385,9 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 - **Live voice:** is transcribed voice enough, or is live voice needed? Encrypted live voice needs a higher-bandwidth radio than LoRa.
 - **GPS:** it only receives, so it needs no network. Does it count as an outside resource?
 - **Onboard SDR:** add an RTL-SDR for ADS-B (enables the acoustic positioning aid), or leave it out? It adds a little weight and an antenna.
-- **Kit callsign:** what word invokes a skill, kept distinct from the partner proword frame and from ambient speech?
+- **Spell lexicon:** which incantations map to which skills, fixed or agency-customizable, and kept distinct from the partner proword frame and ambient speech?
+- **Weapon-ID camera:** weapon identification needs a camera (the optional edge-vision branch). Add one (body-cam or car-node camera), or leave weapon ID out?
+- **HQ bridge:** which channel carries HQ requests off the mesh — agency-radio gateway, dispatch/CAD, cell — and how do they queue when none is reachable?
 - **Skill split:** confirm which capabilities are always-on guardians vs verbally invoked (draft in Operator skills).
 - **Capability discovery:** how do nodes advertise compute, storage and bandwidth, and how does the wearable choose where to offload?
 - **Local vs offloaded split:** confirm which functions must stay on the wearable (critical, instant) vs may offload (heavy, latency-tolerant).
@@ -391,3 +417,6 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | Prove the MVP in software on commodity devices (laptops or phones); mock the LoRa link with a throttled local channel | No hardware spend to demonstrate; a funder pays for the Jetson, LoRa and glasses once the software is shown |
 | 2026-11-29 | Record an aspirational phased roadmap from POC to full deployment | Keeps the long vision while the MVP stays small; each phase is a demo |
 | 2026-11-29 | Architecture is a tiered mesh: a small always-on wearable, a powerful car node, and opportunistic devices; heavy work offloads to the most capable reachable node with graceful degradation | A mobile off-grid network that grows with whatever compute is nearby, without ever losing the essentials; also moves the heavy compute off the body |
+| 2026-11-29 | Verbally-invoked skills are cast as "spells" — magic-word incantations in an extensible, agency-customizable lexicon | Memorable, a reliable distinct trigger, fast under stress, shared team vocabulary |
+| 2026-11-29 | Add a perception/analysis layer (weapon ID, behavior/speech analysis, report drafting, HQ requests) and composite spells (e.g. faerie fire) that highlight known threats | Turns the kit into a second brain that triages the operator's incoming information |
+| 2026-11-29 | The analysis layer is advisory only: it never recommends, authorizes or directs force; reports and HQ requests are human-reviewed drafts | Use-of-force judgment stays with the officer; accountability and trust |
