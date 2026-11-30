@@ -14,7 +14,7 @@ Scope: the MVP from [`../partnerLink.md`](../partnerLink.md) — capture, transc
 - [`decisions.md`](decisions.md) — spec-review decisions (resolved open questions)
 
 ## Conventions
-- Each spec: **Purpose · Data · Interface · Behavior · Acceptance tests · Deferred · Open questions.**
+- Each spec: **Purpose · Data · Interface · Behavior · Acceptance tests · Deferred · Open questions** (resolved ones move to a **Resolved** section citing `decisions.md`).
 - Interfaces are shown as Python type/function signatures. They are contracts, not final code.
 - MUST / SHOULD / MAY carry their usual weight.
 - Tests use pytest; a spec's acceptance tests are its definition of done.
