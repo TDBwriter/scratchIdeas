@@ -1,0 +1,29 @@
+[project]
+name = "partnerlink"
+version = "0.0.1"
+description = "Partner Link MVP proof of concept"
+requires-python = ">=3.11"
+dependencies = [
+  "faster-whisper>=1.0",
+  "spacy>=3.7",
+  "sounddevice>=0.4",
+  "soundfile>=0.12",
+  "numpy>=1.26",
+  "cryptography>=42.0",
+  "cbor2>=5.6",
+  "piper-tts>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["partnerlink*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

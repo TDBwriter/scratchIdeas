@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# secrets and captured data — never commit
+keys/*.key
+keys/*.pub
+keys/aes.key
+*.wav
+*.log
+logstore/
+
+# models and caches
+models/
+.cache/

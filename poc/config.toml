@@ -1,0 +1,18 @@
+# Partner Link MVP — default config. See spec/00-overview.md and spec/decisions.md.
+
+[audio]
+sample_rate = 16000
+chunk_seconds = 2       # decisions.md D1
+
+[stt]
+model = "small"         # faster-whisper
+
+[link]
+max_payload_bytes = 200
+bandwidth_bps = 1000
+latency_ms = 300
+loss_rate = 0.05
+
+[identity]
+node_name = "A"
+partner_name = "B"
