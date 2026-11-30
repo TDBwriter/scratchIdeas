@@ -42,5 +42,5 @@ class SocketLink(Link): ...     # UDP between two processes or two laptops
 ## Deferred
 Real LoRa (Meshtastic) binding; multi-bearer selection and PACE (the adaptive-radio layer, well past MVP); mesh and multi-hop routing.
 
-## Open questions
-- UDP vs TCP for `SocketLink`: UDP better mimics LoRa (lossy, unordered) and is the default; TCP would hide the loss the POC is meant to show.
+## Resolved (spec review — see decisions.md)
+- **Transport: UDP** for `SocketLink`; `LoopbackLink` is an in-process queue with the same drop/latency/throttle model (D7). TCP rejected — it would hide the loss the POC demonstrates.

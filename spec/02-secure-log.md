@@ -43,6 +43,7 @@ class VerifyResult:
 ## Deferred
 External anchoring (send the running hash to the partner/car node) — Phase 1. Hardware-backed keys, provisioning, rotation.
 
-## Open questions
-- Canonical serialization: CBOR (compact, deterministic) vs JSON-canonical. Decide in spec review; CBOR is the leaning.
-- Timestamp source on the POC (system clock) vs GPS on hardware — the record format is the same either way.
+## Resolved (spec review — see decisions.md)
+- **Serialization: deterministic CBOR** (D2) for the canonical record bytes.
+- **Timestamp: system clock** on the POC, GPS on hardware; same field, and integrity does not depend on clock accuracy (D3).
+- **Keys** (D10): `keys/node.key` (Ed25519), `keys/aes.key` (AES-256-GCM); provisioning and rotation are Phase 7.

@@ -11,6 +11,7 @@ Scope: the MVP from [`../partnerLink.md`](../partnerLink.md) — capture, transc
 - [`03-messaging.md`](03-messaging.md) — active-listen frame detection, send/receive, present + speak
 - [`04-link-shim.md`](04-link-shim.md) — LoRa-constraint link emulator
 - [`05-test-harness.md`](05-test-harness.md) — two-node run, metrics, acceptance
+- [`decisions.md`](decisions.md) — spec-review decisions (resolved open questions)
 
 ## Conventions
 - Each spec: **Purpose · Data · Interface · Behavior · Acceptance tests · Deferred · Open questions.**
@@ -21,4 +22,4 @@ Scope: the MVP from [`../partnerLink.md`](../partnerLink.md) — capture, transc
 - Terminology: a **node** is one running instance — a laptop for the POC, the wearable on real hardware. Two nodes form the pair.
 
 ## Status
-Draft. Nothing implemented.
+Specs reviewed 2026-11-30; decisions locked in [`decisions.md`](decisions.md). Nothing implemented.

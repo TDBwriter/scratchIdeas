@@ -29,14 +29,14 @@ class Metrics:
 
 ## Behavior
 - A scripted scenario feeds known audio (fixtures with reference transcripts and labels) into node A and captures what node B shows.
-- `speak_to_seen` is measured from the end of the spoken frame (in the fixture timeline) to `Presenter.show` on B.
+- `speak_to_seen` is measured from the end of the spoken frame (in the fixture timeline) to `Presenter.show` on B, with both nodes on one host so the clock is shared (D8).
 - `delivery_rate` = messages shown on B ÷ messages sent by A, under the configured loss.
 - The tamper-evidence tests from 02 run here against the logs both nodes produced.
 - A replaceable `AudioSource` (`FileSource` for CI, `SoundDeviceSource` for a live demo) lets the whole harness run headless in CI.
 
 ## Acceptance (MVP done)
 - End to end: at least one framed message spoken into A is shown and spoken on B.
-- `speak_to_seen` median under the target (default 2000 ms; revisit against chunk length in 01).
+- `speak_to_seen` median ≤ 2500 ms (D9; measure-and-report, revisit against chunk length).
 - `delivery_rate` ≥ 0.9 at `loss_rate` 0.05 with the fragmentation/retry from 03.
 - Both nodes' logs `verify()` ok; the injected-tamper cases fail as specified in 02.
 - WER and label precision/recall are reported (measure-and-report; no hard gate for the POC).
@@ -45,5 +45,6 @@ class Metrics:
 ## Deferred
 Hardware-in-the-loop (Jetson, LoRa, glasses); the live two-laptop demo recording (the 60-second portfolio video); stress and soak tests.
 
-## Open questions
-- The target thresholds (latency, delivery) are POC placeholders; set them once the first end-to-end run gives real numbers.
+## Resolved (spec review — see decisions.md)
+- **Targets** (D9): `speak_to_seen` median ≤ 2500 ms (goal, measure-and-report); `delivery_rate` ≥ 0.90 at 5 % loss (hard); WER and labels measure-and-report; storage < 200 MB/hr (hard). Revisit after the first run.
+- **Latency measured on a single host** (D8) — shared clock; the two-laptop run validates function, not precise latency.

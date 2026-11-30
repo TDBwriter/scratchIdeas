@@ -40,5 +40,5 @@ Reference implementations: `SoundDeviceSource` (sounddevice), `FileSource` (WAV,
 ## Deferred
 Diarization (speaker), VAD silence-trimming, multi-mic/beamforming, the whisper/normal/shout classifier (Phase 1 stealth).
 
-## Open questions
-- Chunk length vs latency: 5 s is simple but adds up to 5 s before a frame can be seen. A shorter chunk, or a VAD/streaming path, lowers messaging latency — decide against the latency target in 05.
+## Resolved (spec review — see decisions.md)
+- **Chunk length = 2 s** (D1): the single unit for capture, log and transcription. VAD/streaming on the messaging path is the Phase 1 lever if the latency goal is missed.

@@ -19,7 +19,7 @@ mic ─▶ Capture ─▶ Chunker ─┬─▶ Transcriber ─▶ Labeler ─┬
 ## Data flow
 
 1. Capture yields fixed-length audio frames at 16 kHz mono.
-2. Chunker assembles frames into `AudioChunk`s (fixed duration, default 5 s).
+2. Chunker assembles frames into `AudioChunk`s (fixed duration, default 2 s — see decisions.md D1).
 3. Each `AudioChunk` → Transcriber → `TranscriptSegment`s.
 4. Segments → Labeler → `Label`s.
 5. `(AudioChunk, segments, labels)` → `SecureLog.append` (encrypted, hash-chained, signed).
@@ -79,6 +79,13 @@ class Message:             # what crosses the link
     # delivery flag (audio vs stealth) reserved; stealth deferred past MVP
 
 @dataclass(frozen=True)
+class Fragment:            # what the link actually carries (decisions.md D6)
+    msg_id: str            # 16-byte uuid, matches the Message
+    idx: int               # 0-based
+    count: int             # total fragments
+    data: bytes            # slice of the CBOR-encoded Message
+
+@dataclass(frozen=True)
 class LogRecord:           # one secured entry
     seq: int
     timestamp: float
@@ -91,12 +98,16 @@ class LogRecord:           # one secured entry
     sig: bytes             # Ed25519 over hash
 ```
 
+Records and messages are serialized with deterministic CBOR; the link carries `Fragment`s whose reassembled `data` is the CBOR `Message` (decisions.md D2, D6).
+
+Identity and keys per node: `keys/node.key` (Ed25519 private), `keys/node.pub`, `keys/aes.key` (32 bytes), and the partner's `keys/partner.pub` copied in before the run (decisions.md D10).
+
 ## Config (defaults)
 
 ```toml
 [audio]
 sample_rate = 16000
-chunk_seconds = 5
+chunk_seconds = 2
 
 [stt]
 model = "small"          # faster-whisper
