@@ -625,8 +625,11 @@ def encoder():
                             "-c:v", "hevc_nvenc", "-f", "null", "-"], capture_output=True)
         _ENCODER = p.returncode == 0
     if _ENCODER:
-        return ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
-                "-maxrate", "60M", "-bufsize", "120M", "-tag:v", "hvc1"], True
+        # Constant quality, no bitrate cap: NVENC sizes a cap by the frame rate it's told, and a
+        # variable-frame-rate stream with a microsecond time base tells it a million frames a second,
+        # which starved earlier renders to a few Mbps (found December 2, 2026).
+        return ["-c:v", "hevc_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "constqp",
+                "-init_qpI", "16", "-init_qpP", "18", "-init_qpB", "20", "-tag:v", "hvc1"], True
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "16"], False
 
 

@@ -41,8 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opening_stats as o  # noqa: E402
 import vhs_transitions as vhs  # noqa: E402
 
-NVENC = ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "16", "-b:v", "0",
-         "-maxrate", "80M", "-bufsize", "160M", "-tag:v", "hvc1"]
+NVENC = ["-c:v", "hevc_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "constqp",       # no bitrate cap: see
+         "-init_qpI", "15", "-init_qpP", "17", "-init_qpB", "19", "-tag:v", "hvc1"]         # opening_stats.encoder()
 X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "14"]
 
 

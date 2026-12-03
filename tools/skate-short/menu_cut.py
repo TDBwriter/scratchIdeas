@@ -48,8 +48,8 @@ LOADING = 3.0      # a loading screen's mean brightness stays under this (about 
 BRIDGE = 0.25      # menu frames this close together are one menu
 MIN_MENU = 0.4     # shorter dark-edged flickers aren't menus
 PAD = 0.1          # cut a little either side, for the menu's own open and close
-NVENC = ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
-         "-maxrate", "60M", "-bufsize", "120M", "-tag:v", "hvc1"]
+NVENC = ["-c:v", "hevc_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "constqp",       # no bitrate cap: see
+         "-init_qpI", "16", "-init_qpP", "18", "-init_qpB", "20", "-tag:v", "hvc1"]         # opening_stats.encoder()
 X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "16"]
 
 

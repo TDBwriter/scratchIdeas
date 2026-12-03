@@ -158,6 +158,8 @@ Every clip goes through these steps, in this order (decided November 21, 2026):
 
 Cutting the individual clips out of a longer recording comes later. The vertical Shorts (`skate_short.py`, the `skate-short` skill) also come after step 1.
 
+**Game overs out** (decided December 2, 2026): `game_over_merge.py` (the `game-over-merge` skill) cuts a clip's game overs and failed attempts out and hides each join under V's optics rebooting, with her stats at that point and her line "Uhh... Need to see Vik."
+
 **The story cut** (decided November 21, 2026) does the trim and the transitions to your direction, on the menu cut's version: `story_cut.py` (the `story-cut` skill) joins the pieces picked for your beats, with a VHS glitch on every join, into a wide version with the widescreen loading screen and a version ready for the vertical crop, with the vertical loading screen (`vertical_loading.py`). `skate_short.py` makes the vertical Short from the second.
 
 ### `skate-short/opening_stats.py`: the opening template
@@ -280,6 +282,29 @@ python tools/skate-short/story_cut.py "D:\Recordings\takedown no menus.mp4" --pi
 With Claude Code it runs as the `story-cut` skill, which also holds the user's recipe for a takedown story (every enemy tagged, each stalk cut in two, distractions with their payoff, hiding until the alert is over, the quest loot, backing away from civilians, running from the scene) and how to find those beats in stills.
 
 **Tested** on November 21, 2026 on `545R-Takedown-000` with the picks for its story v2 and v3 (19 pieces, 2:27.9): the wide version came out identical to v2, frame for frame, and the version for the vertical crop matched v3's but for V's starting pose on the loading screen; all 18 joins landed at the same times. About three and a half minutes for both versions.
+
+### `skate-short/game_over_merge.py`: game overs out, the join hidden under V's optics rebooting
+
+Cuts the game overs, and the failed attempts they end, out of a clip and joins the run to the take that succeeds (decided December 2, 2026). The two takes never line up exactly (the camera is at a slightly different height and place each time), so a dissolve shows a double image; the join is hidden instead, as the template's `game_over_merge` section sets out:
+
+- **The glitch:** the last 0.6 seconds of the failed take tear, split their colours, corrupt in blocks and flash a red `KIROSHI OPTICS // SIGNAL FAULT`, then collapse to a line and go black, like an old monitor switching off. Its sound breaks up into static.
+- **The boot screen:** 2.5 seconds of the refurbished optics restarting (prior owners, warranty void, a drifting retinal mount), then V's stats as they are at that point, then a recalibration bar and REBOOT; the text clears before the picture comes back. Chirps land with the lines.
+- **The power-on:** the first 0.7 seconds of the take that succeeds switch on from a bright line, the glitch fading out.
+- **V's line:** once play has resumed, V says "Uhh... Need to see Vik.", her own voice cut from `545R-004-LoChrome-HowToBlendInTheAfterlife.mp4` (38.85 to 39.32 s) and `545R-000-LoChrome-Choices.mp4` (37.25 to 38.28 s), looked for beside the clip. The game's sound dips 9 dB under her.
+
+**V's stats** are read from the clip's own menus with Windows' text recognition (`win_ocr.ps1`, Windows.Media.Ocr): Level, Street Cred, carry weight and eddies from the top bar; attribute and perk points from the hub's LEVEL UP badge (its dark digits on coloured squares are read from the darkest colour channel, enlarged); the weapons and their ammo from the inventory's labels; Skill Progression from the skills page. Each crop is read at two sizes and the richer reading wins. They come from the menu visit closest before the merge, its most typical frame; an element with no visit before comes from the closest after, with a note. **A stat that can't be read is left out** (the user's rule: "leave out any stat that can't be gleaned from the original video file").
+
+```
+python tools/skate-short/game_over_merge.py "D:\Recordings\gig.mp4" --suggest
+python tools/skate-short/game_over_merge.py "D:\Recordings\gig.mp4" --merge 376.6-665.5 --check-only
+python tools/skate-short/game_over_merge.py "D:\Recordings\gig.mp4" --merge 376.6-665.5
+```
+
+`--merge FROM-TO` leaves the failed take at FROM and picks up the take that succeeds at TO (clip times; repeat it for each join). `--suggest` finds each game over, puts TO just after its respawn and FROM at the moment in the take before that looks most like that spot. `--check-only` reads the stats and writes a still of each boot screen. The folder `<clip> merge` gets `merges.json` (each merge's stats, the menu frames they came from, the raw readings and the boot text), the stills, and the merge pieces. The result, `<clip> no game overs.mp4` beside the clip, is HEVC at constant quality.
+
+**Tested** on December 2, 2026 on `Cyberpunk 2077 - 2026-11-24 7-09-30 PM` (25:36, two game overs): one merge from the first approach at 6:16.6 to the final run at 11:05.5 dropped both game overs and the second attempt. It read Level 6, Street Cred 12, 80,893 eddies, 15/210 carry weight and an assault rifle with 139 rounds and an axe from the menus at 0:18 to 0:25; it left out attribute and perk points, which V had spent by then (the badge is on the hub at 0:02 and gone at 0:25).
+
+**Encoding** (all the skate-short tools, from December 2, 2026): HEVC on an NVIDIA card is constant quality (`-rc constqp`), with no bitrate cap. With a cap, NVENC divides it by the frame rate it's told; a joined, variable-frame-rate stream with a microsecond time base told it a million frames a second, and earlier renders came out at 0.8 to 6 Mbps against the recordings' 22.
 
 ### `skate-short/blind_test.py`: does the pattern pick what you would?
 
