@@ -96,6 +96,17 @@ Unnamed, as the rules require. Each part can sit on one of these, and a reader w
 3. What the messages at Protect and Serve say about the "Cops' Cash."
 4. Whether each stash can be photographed where it lies. Two are underwater.
 
+### Checked in game: part 4, Needle in a Haystack
+
+From the recording `Cyberpunk 2077 - 2026-12-11 12-52-41 AM`, 1:02:05 to 1:09:39. As played, it differs from the table above, and the draft (in the SubCon issue) follows the play.
+
+- **The scene:** a container yard by the Northside docks, at about 2:25 AM in game. Two Scavengers (a Hound among them) and a dead man they call "the Tyger." The table's "three Tyger Claws" weren't there.
+- **What points the way:** shards, not details on the corpse.
+  - On the dead man: "Archived Conversation: Kawahara and Soga." Kawahara says the transport's there and to mark the right container; Revere Courier Services picks it up tomorrow, and it's across the border the day after. Soga answers that he's on his way.
+  - On a Scavenger: "Archived Conversation: Crank and Lance." They meant to get the intel out of the Tyger. He attacked, they killed him, and they don't know which container.
+- **The stash:** a crate inside one container, holding a note from Kawahara (mark the right container with TCX, as agreed with RevereCS, and watch for a shiv), Yoru no Samurai armored knee-pads and 25 Tier 1 components.
+- **Who pays, and how much:** 242 eddies when the first Scavenger went down, 2,958 after the NCPD's JOB COMPLETE, and 47 when Needle in a Haystack completed at the stash.
+
 ## Sources
 
 - Gamer Guides, NCPD Scanner Hustles: [Little China](https://www.gamerguides.com/cyberpunk-2077/guide/ncpd-scanner-hustles/little-china/reported-crime), [Kabuki](https://www.gamerguides.com/cyberpunk-2077/guide/ncpd-scanner-hustles/kabuki/reported-crime), [Northside](https://www.gamerguides.com/cyberpunk-2077/guide/ncpd-scanner-hustles/northside/reported-crime)
