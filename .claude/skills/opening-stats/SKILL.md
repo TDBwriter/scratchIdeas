@@ -29,7 +29,9 @@ The `skate-short` skill (vertical Shorts) and the `story-cut` skill (a story cut
    python tools/skate-short/opening_stats.py "<clip>" --check-only
    ```
 
-   Only the key elements block (the user's standard, November 21): FLATLINE frames, the LOADING BLANK after them, the SPINNING MODEL (V turning in the inventory preview), the INVENTORY GRID, SKILL PROGRESSION, and LEVEL, STREET CRED, ENCUMBRANCE and GOLD. Minor details never block; the report notes them.
+   Only the key elements block (the user's standard, November 21): FLATLINE frames, the LOADING BLANK after them, the SPINNING MODEL (V turning in the inventory preview, or on the inventory's equipment screen since December 11, 2026), the INVENTORY GRID, SKILL PROGRESSION, and LEVEL, STREET CRED, ENCUMBRANCE and GOLD. Minor details never block; the report notes them.
+
+   If the SPINNING MODEL is missing but the user says V turns in the clip, look before trusting the rejection: make a filmstrip of V's screens two frames a second. On 2026-12-11 the check missed real turns on the equipment screen, and was taught that screen. A turn on a screen it doesn't know needs the same treatment: a reference in the template, then a rerun.
 
    If it prints **REJECTED**, stop. Tell the user which key elements are missing, show them `key frames.jpg` from the output folder (`<clip> opening`), and run nothing else on that clip: not this skill's next step, and not menu-cut, vhs-transitions or skate-short.
 

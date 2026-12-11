@@ -79,6 +79,22 @@
     682
    ],
    "level_up_brightness": 100
+  },
+  "equipment_figure": {
+   "region": [
+    1290,
+    132,
+    2110,
+    1440
+   ],
+   "brightness": 45,
+   "min_height": 700
+  },
+  "equipment_turn": {
+   "decided": "2026-12-11",
+   "what": "V counts as turning on the equipment screen where V's box (layout v_equipment, read at half size) changes by more than 'motion' between frames a quarter second apart. Measured on Cyberpunk 2077 - 2026-12-11 12-52-41 AM: standing still 0.6 to 1.7, turning 4 to 12.",
+   "motion": 3.5,
+   "gap": 0.6
   }
  },
  "references": {
@@ -183,6 +199,23 @@
     1360
    ],
    "png": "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"
+  },
+  "equipment": {
+   "what": "the LOWER BODY label on the inventory's equipment screen (V in the middle, gear slots on the right)",
+   "cut_from": "Cyberpunk 2077 - 2026-12-11 12-52-41 AM at 34:40",
+   "box": [
+    2122,
+    584,
+    2300,
+    618
+   ],
+   "search": [
+    2080,
+    550,
+    2340,
+    650
+   ],
+   "png": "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"
   }
  },
  "cursor": {
@@ -313,7 +346,17 @@
   },
   "length": 8.98,
   "fade_in": 0.2,
-  "fade_out": 0.3
+  "fade_out": 0.3,
+  "v_equipment": {
+   "decided": "2026-12-11",
+   "what": "V's turn on the inventory's equipment screen, used when the full-screen preview (ROTATE under V) isn't open long enough. V is at the preview's scale there; the box leaves out the weapon slots, the tabs and the gear column, and is padded with black to the v crop's size, so it lands in the same place in every layout.",
+   "crop": [
+    1290,
+    132,
+    2110,
+    1440
+   ]
+  }
  },
  "vertical": {
   "decided": "2026-11-21",
@@ -341,7 +384,11 @@
     -20,
     590
    ],
-   "interpolate": true
+   "interpolate": true,
+   "period_equipment": [
+    6.0,
+    12.0
+   ]
   },
   "bar": {
    "scale": 0.85,

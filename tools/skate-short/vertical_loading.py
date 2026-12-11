@@ -52,9 +52,10 @@ def scaled(a, scale):
     return np.asarray(im).astype(np.float32)
 
 
-def find_turn(src, span, period):
-    """The two poses one full turn apart that match best, inside V's turn: (start, end)."""
-    x0, y0, x1, y1 = o.V_CROP
+def find_turn(src, span, period, box):
+    """The two poses one full turn apart that match best, inside V's turn: (start, end).
+    box: where V is, the preview's box or V's box on the equipment screen (o.v_box)."""
+    x0, y0, x1, y1 = box
     a, b = span
     r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", src,
                         "-an", "-vf", f"fps=30,crop={x1 - x0}:{y1 - y0}:{x0}:{y0},scale=114:164",
@@ -253,7 +254,11 @@ def main():
             placed.append(("item", im, cx[k % len(cx)], y))
         second += [(f"{kind} {i + 1}", im, x, y) for i, (kind, im, x, y) in enumerate(placed)]
 
-    t0, t1, miss = find_turn(src, span, V["turn"]["period"])
+    # V's turn comes from the full-screen preview or, since December 11, 2026, from the
+    # equipment screen, where a turn by hand is slower than the preview's.
+    source = rep.get("turn_source") or "preview"
+    period = V["turn"].get("period_equipment", V["turn"]["period"]) if source == "equipment" else V["turn"]["period"]
+    t0, t1, miss = find_turn(src, span, period, o.v_box(source))
     k_slow = T / (t1 - t0)
     vs = V["turn"]["scale"]
     VW, VH = round((o.V_CROP[2] - o.V_CROP[0]) * vs), round((o.V_CROP[3] - o.V_CROP[1]) * vs)
@@ -265,7 +270,7 @@ def main():
     smooth = (f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
               if V["turn"].get("interpolate", True) else f"fps={FPS},")
     vcmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{t0:.3f}", "-t", f"{t1 - t0:.3f}", "-i", src, "-an", "-vf",
-            f"crop={o.V_CROP[2] - o.V_CROP[0]}:{o.V_CROP[3] - o.V_CROP[1]}:{o.V_CROP[0]}:{o.V_CROP[1]},"
+            f"{o.v_filter(source)},"
             f"scale={VW}:{VH}:flags=lanczos,colorlevels=rimin={bl}:gimin={bl}:bimin={bl},"
             f"setpts=PTS*{k_slow:.6f},{smooth}tpad=stop_mode=clone:stop_duration=1",
             "-frames:v", str(N), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -315,7 +320,8 @@ def main():
     if n != N:
         notes.append(f"{n} frames written, {N} expected")
     info = {"clip": str(clip), "loading": [L0, L1], "frames": n, "window": V["window"], "canvas": [CW, CH],
-            "turn": [round(t0, 3), round(t1, 3)], "turn_mismatch": round(miss, 2), "slowed": round(k_slow, 3),
+            "turn": [round(t0, 3), round(t1, 3)], "turn_source": source, "turn_mismatch": round(miss, 2),
+            "slowed": round(k_slow, 3),
             "first": [nm for nm, *_ in first], "second": [nm for nm, *_ in second], "notes": notes}
     out.with_suffix(".json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     print(f"Written: {out.name} ({CW}x{CH}, {n} frames, {T:.2f} s), with a still of each half.")

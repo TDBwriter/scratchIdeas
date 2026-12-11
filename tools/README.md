@@ -170,14 +170,16 @@ Every opening video opens with a game over, which leads to a loading screen with
 
 - **FLATLINE frames:** the game over screen;
 - **LOADING BLANK:** the black loading screen straight after it;
-- **SPINNING MODEL:** V turning in the inventory preview;
+- **SPINNING MODEL:** V turning in the inventory preview, or on the inventory's equipment screen (V in the middle, gear slots on the right; added December 11, 2026). On the equipment screen V only counts while actually turning: V's box has to change between frames a quarter second apart, since V also stands there still;
 - **INVENTORY GRID:** the inventory screen's equipped items, taken where the cursor is parked off the items so no pop-up covers them;
 - **SKILL PROGRESSION:** the skills page's list;
 - **LEVEL, STREET CRED, ENCUMBRANCE and GOLD:** read from the top bar of the hub, the inventory or the skills page, whichever has all four.
 
 **Minor details** never block; the report notes them. With no hub screen, the affinity card and the LEVEL UP badge are left out. The LEVEL UP badge (unspent attribute and perk points) shows only while there are points to spend. A game over more than 60 seconds into the clip (`--within`) is noted, as are a turn shorter than 3 seconds and an inventory with no frame clear of pop-ups (the most typical frame is used; check it).
 
-They're found by matching parts of the game's UI that look the same in every clip: the FLATLINED title, the SKILL PROGRESSION label, the inventory's FILTERS and COMPONENTS labels, the hub's CYBERWARE button, the ROTATE prompt under V's preview and the menu cursor, all cut from `545R-Takedown-000`.
+They're found by matching parts of the game's UI that look the same in every clip: the FLATLINED title, the SKILL PROGRESSION label, the inventory's FILTERS and COMPONENTS labels, the hub's CYBERWARE button, the ROTATE prompt under V's preview and the menu cursor, all cut from `545R-Takedown-000`, and the equipment screen's LOWER BODY label, cut from `Cyberpunk 2077 - 2026-12-11 12-52-41 AM`.
+
+**V's turn** (December 11, 2026): the longest turn long enough (`v_min_seconds`) in the main menu visit; if that visit has none, the one long enough nearest it, with a note that it comes from another visit. Before this, a turn in the main visit of any length, even a blip, shut out every other visit. On `Cyberpunk 2077 - 2026-12-11 12-52-41 AM` the full-screen preview is open for under a second, and V turns on the equipment screen at 34:17 and 34:40. A turn from the equipment screen is cut from V's box there (`layout.v_equipment` in the template), which leaves out the weapon slots, the tabs and the gear column, and padded with black to the preview's box, so it lands where the preview's would. V is at the same scale on both screens. The report records which screen it came from (`turn_source`), and `vertical_loading.py` cuts V from the same box.
 
 **The template is one file,** `cyberpunk2077-opening-template.json`. It holds the key elements and minor details, every coordinate and timing in the layout, the detection settings, those UI references (as embedded PNGs) and the four crops that set the template. A copy is kept with the videos being checked (`C:\Users\<you>\Videos`): the tool reads the copy beside the video it checks, then the one beside the script (this repo's, the versioned record), and `--template` names another. The report says which it used. Change the template by editing that file; copy it back here to keep the change. The keyframes (one every 3 seconds in Steam's footage) locate the loading screen and the menu stretches; the menu stretches are then read four frames a second, and the edges of the game over, the loading screen and V's turn are found to the frame.
 

@@ -61,13 +61,14 @@ except ImportError as e:
 HERE = Path(__file__).resolve().parent
 TEMPLATE_NAME = "cyberpunk2077-opening-template.json"
 T = {}                # the template, once loaded
+V_EQ_CROP = None      # V's box on the equipment screen, if the template has one
 
 
 def load_template(path):
     """Read the template file and set the names the rest of the tool uses."""
     global T, FW, FH, MATCH, HALF, BLACK, LIT, COUNTER, TOP, BOTTOM, V_CROP, V_POS, SKILLS_CROP, SKILLS_POS
     global COL_C, INV_X, INV_ROW0, INV_PITCH, INV_ROW_H, INV_MAX_ROWS, AFFINITY_CROP, AFFINITY_POS, STAT_SCALE
-    global SLOT_W, SLOT_H, ROW_PITCH, GRID_X, SLOTS, STAT_ORDER, KEYS, DEFAULT_LENGTH, V_STRETCH_MAX
+    global SLOT_W, SLOT_H, ROW_PITCH, GRID_X, SLOTS, STAT_ORDER, KEYS, DEFAULT_LENGTH, V_STRETCH_MAX, V_EQ_CROP
     try:
         T = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -78,6 +79,8 @@ def load_template(path):
     COUNTER = tuple(L["counter"])
     TOP, BOTTOM = L["top"], L["bottom"]
     V_CROP, V_POS, V_STRETCH_MAX = tuple(L["v"]["crop"]), tuple(L["v"]["pos"]), L["v"]["stretch_max"]
+    # V's turn on the inventory's equipment screen (added December 11, 2026); older templates have none.
+    V_EQ_CROP = tuple(L["v_equipment"]["crop"]) if "v_equipment" in L else None
     SKILLS_CROP, SKILLS_POS = tuple(L["skills"]["crop"]), tuple(L["skills"]["pos"])
     COL_C = tuple(L["right_column"])
     inv = L["inventory"]
@@ -239,9 +242,10 @@ class Matcher:
         tmpl, (x0, y0, x1, y1) = self.t[name]
         return ncc_max(frame[y0:y1, x0:x1], tmpl)
 
-    def tall_figure(self, frame):
-        """V stands head to toe in the preview; an item preview is wide and short."""
-        tf = T["detection"]["tall_figure"]
+    def tall_figure(self, frame, key="tall_figure"):
+        """V stands head to toe in the preview; an item preview is wide and short.
+        key="equipment_figure" looks where V stands on the equipment screen."""
+        tf = T["detection"][key]
         x0, y0, x1, y1 = (v // HALF for v in tf["region"])
         rows = (frame[y0:y1, x0:x1] > tf["brightness"]).sum(axis=1) >= 3
         return int(rows.sum()) * HALF >= tf["min_height"]
@@ -255,6 +259,9 @@ class Matcher:
             return "inventory"
         if self.score(frame, "rotate") > MATCH and self.tall_figure(frame):
             return "v"
+        if ("equipment" in self.t and V_EQ_CROP and self.score(frame, "equipment") > MATCH
+                and self.tall_figure(frame, "equipment_figure")):
+            return "v equipment"          # scan_menus decides whether V is turning there
         if self.score(frame, "flatlined") > MATCH:
             return "flatlined"
         return None
@@ -363,16 +370,29 @@ def find_loadings(src, kf, duration, min_len):
 
 
 def scan_menus(src, kf, m, fps=4):
-    """Classify every frame of the menu stretches (black bars down both sides)."""
+    """Classify every frame of the menu stretches (black bars down both sides).
+    On the equipment screen V only counts while turning ("v turning"): V's box has to
+    change between two frames in a row, since V also stands there still."""
     times = [k[0] for k in kf]
     sessions = runs([k[2] < 12 and k[1] >= BLACK for k in kf], times, 7.0)
     hits = []          # (time, class, session index)
+    turn = T["detection"].get("equipment_turn", {})
     for si, (s0, s1) in enumerate(sessions):
         a = max(0.0, s0 - 3)
+        prev = None    # (time, V's box) of the last equipment-screen frame
         for t, f in scan(src, a, s1 + 3 - a, fps, FW // HALF, FH // HALF):
             c = m.classify(f)
             if c == "inventory" and m.cursor_parked(f):
                 c = "inventory clear"
+            if c == "v equipment":
+                x0, y0, x1, y1 = (v // HALF for v in V_EQ_CROP)
+                box = f[y0:y1, x0:x1].astype(np.float32)
+                moving = (prev is not None and t - prev[0] <= 1.5 / fps
+                          and float(np.abs(box - prev[1]).mean()) > turn.get("motion", 3.5))
+                prev = (t, box)
+                c = "v turning" if moving else None
+            else:
+                prev = None
             if c:
                 hits.append((t, c, si))
     return sessions, hits
@@ -384,38 +404,79 @@ def best_session(hits):
     score = {}
     for _t, c, si in hits:
         kinds, vframes = score.setdefault(si, (set(), [0]))
-        kinds.add({"inventory clear": "inventory"}.get(c, c) if c != "flatlined" else "flat")
-        if c == "v":
+        kinds.add({"inventory clear": "inventory", "v turning": "v"}.get(c, c) if c != "flatlined" else "flat")
+        if c in ("v", "v turning"):
             vframes[0] += 1
     if not score:
         return -1
     return max(score, key=lambda si: (len(score[si][0] & {"v", "skills", "inventory", "hub"}), score[si][1][0]))
 
 
-def v_span(src, hits, m, session=-1):
-    vs = [(t, si) for t, c, si in hits if c == "v" and si == session] or \
-         [(t, si) for t, c, si in hits if c == "v"]
-    best = None
-    for s0, s1 in runs([True] * len(vs), [t for t, _ in vs], 0.6):
-        if best is None or s1 - s0 > best[1] - best[0]:
-            best = (s0, s1)
-    if best is None:
+def v_span(src, hits, m, session=-1, sessions=()):
+    """V's turn: a run of the full-screen preview (ROTATE under V), or of V turning on
+    the equipment screen. The longest long enough in the main menu visit; else the one
+    long enough nearest that visit; else the longest of any length, so the report can
+    say it's too short. (Until December 11, 2026 a run in the main visit, however
+    short, shut out every other visit.)"""
+    vmin = T["detection"]["v_min_seconds"]
+    gap_eq = T["detection"].get("equipment_turn", {}).get("gap", 0.6)
+    cands = []         # (start, end, session, source)
+    for source, cls, gap in (("preview", "v", 0.6), ("equipment", "v turning", gap_eq)):
+        for si in sorted({s for _t, c, s in hits if c == cls}):
+            ts = [t for t, c, s in hits if c == cls and s == si]
+            cands += [(s0, s1, si, source) for s0, s1 in runs([True] * len(ts), ts, gap)]
+    if not cands:
         return None
-    s0, s1 = best
-    pre = [t for t, f in scan(src, max(0, s0 - 0.4), 0.4, None, FW // HALF, FH // HALF)
-           if m.score(f, "rotate") > MATCH and m.tall_figure(f)]
-    if pre:
-        s0 = min(pre)
-    post = []
-    for t, f in scan(src, s1, 0.4, None, FW // HALF, FH // HALF):
-        if m.score(f, "rotate") > MATCH and m.tall_figure(f):
-            post.append(t)
-        else:
-            break
-    if post:
-        s1 = max(post)
-    session = next(si for t, si in vs if t >= best[0])
-    return {"start": s0, "end": s1, "session": session}
+    long_enough = [c for c in cands if c[1] - c[0] >= vmin]
+
+    def away(c):
+        if not 0 <= session < len(sessions):
+            return 0.0
+        a, b = sessions[session]
+        return max(a - c[1], c[0] - b, 0.0)
+
+    here = [c for c in long_enough if c[2] == session]
+    if here:
+        s0, s1, si, source = max(here, key=lambda c: c[1] - c[0])
+    elif long_enough:
+        s0, s1, si, source = min(long_enough, key=lambda c: (away(c), -(c[1] - c[0])))
+    else:
+        s0, s1, si, source = max(cands, key=lambda c: c[1] - c[0])
+    if source == "preview":
+        # The preview's edges, to the frame.
+        pre = [t for t, f in scan(src, max(0, s0 - 0.4), 0.4, None, FW // HALF, FH // HALF)
+               if m.score(f, "rotate") > MATCH and m.tall_figure(f)]
+        if pre:
+            s0 = min(pre)
+        post = []
+        for t, f in scan(src, s1, 0.4, None, FW // HALF, FH // HALF):
+            if m.score(f, "rotate") > MATCH and m.tall_figure(f):
+                post.append(t)
+            else:
+                break
+        if post:
+            s1 = max(post)
+    return {"start": s0, "end": s1, "session": si, "source": source}
+
+
+def v_box(source):
+    """Where V's turn is cut from: the preview's box, or V's box on the equipment screen."""
+    return V_EQ_CROP if source == "equipment" and V_EQ_CROP else V_CROP
+
+
+def v_filter(source):
+    """ffmpeg filters that cut V's turn out of a frame at the preview box's size (V_CROP),
+    so it lands in the same place in every layout: the equipment screen's box is
+    padded with black, which the Lighten blend drops."""
+    cw, ch = V_CROP[2] - V_CROP[0], V_CROP[3] - V_CROP[1]
+    x0, y0, x1, y1 = v_box(source)
+    w, h = x1 - x0, y1 - y0
+    f = f"crop={w}:{h}:{x0}:{y0}"
+    if (w, h) != (cw, ch):
+        if w > cw or h > ch:
+            die(f"V's equipment box ({w}x{h}) is bigger than the preview's ({cw}x{ch}); fix the template")
+        f += f",pad={cw}:{ch}:{(cw - w) // 2}:{(ch - h) // 2}:black"
+    return f
 
 
 def medoid(src, times, box):
@@ -647,7 +708,7 @@ def render_full(src, info, out_video, windows, vspan, layer_png):
     n = len(windows)
     parts = [
         "[0:v]fps=60,format=gbrp[base]",
-        f"[1:v]crop={cw}:{ch}:{V_CROP[0]}:{V_CROP[1]},format=gbrp,"
+        f"[1:v]{v_filter(vspan.get('source'))},format=gbrp,"
         f"colorlevels=rimin={bl}:gimin={bl}:bimin={bl},split={n}" + "".join(f"[v{i}]" for i in range(n)),
         f"[2:v]format=gbrp,split={n}" + "".join(f"[s{i}]" for i in range(n)),
         f"color=c=black:s={FW}x{FH}:r=60:d={info['duration'] + 1:.3f},format=gbrp[c0]",
@@ -787,10 +848,10 @@ def main():
     print("reading the menus...")
     sessions, hits = scan_menus(src, kf, m)
     main_visit = best_session(hits)
-    vspan = v_span(src, hits, m, main_visit)
+    vspan = v_span(src, hits, m, main_visit, sessions)
     report["menus"] = [[round(a, 2), round(b, 2)] for a, b in sessions]
     report["found"] = {c: len([1 for _t, cc, _s in hits if cc == c])
-                       for c in ("flatlined", "v", "skills", "inventory", "inventory clear", "hub")}
+                       for c in ("flatlined", "v", "v turning", "skills", "inventory", "inventory clear", "hub")}
     check = {}                      # key element -> where it was found, or None
 
     # FLATLINE frames and LOADING BLANK: a game over leading into a black loading screen.
@@ -807,8 +868,12 @@ def main():
     # SPINNING MODEL: V turning in the inventory preview.
     if vspan and vspan["end"] - vspan["start"] >= T["detection"]["v_min_seconds"]:
         check["SPINNING MODEL"] = [vspan["start"], vspan["end"]]
+        report["turn_source"] = vspan["source"]          # vertical_loading.py cuts V from the same box
         if vspan["end"] - vspan["start"] < T["detection"]["v_note_seconds"]:
             report["warnings"].append(f"V's turn is only {vspan['end'] - vspan['start']:.1f} s")
+        if vspan["source"] == "equipment":
+            report["warnings"].append("V's turn comes from the inventory's equipment screen, not the full-screen "
+                                      "preview; it's cut from V's box there and padded to the preview's size")
     else:
         vspan = None
         check["SPINNING MODEL"] = None
@@ -927,6 +992,8 @@ def finish(report, out_dir, window, src, font_path):
         where = "MISSING" if v is None else (f"{hms(v[0])} to {hms(v[1])}" if isinstance(v, list) else hms(v))
         if v is not None and key in ("LEVEL", "STREET CRED", "ENCUMBRANCE", "GOLD"):
             where += f" ({report.get('stats_from')})"
+        if v is not None and key == "SPINNING MODEL" and report.get("turn_source") == "equipment":
+            where += " (equipment screen)"
         lines.append(f"  {key:18s} {where}")
     occ = report.get("occurrences", [])
     if occ:
