@@ -20,39 +20,57 @@ function createLupusTracker() {
   var ss = SpreadsheetApp.create('Lupus Tracker – Data');
 
   // ---------- FORM 1: DAILY CHECK-IN ----------
+  // Section 1 holds items that mirror measures used in lupus research and
+  // clinics (patient global assessment, PROMIS domains, SLAQ-style symptoms,
+  // medicine adherence). Section 2 is for wellbeing. Section 3 is a free brain dump.
   var daily = FormApp.create('Lupus Daily Check-in');
   daily.setDescription(
-    'About 2 minutes. Scales: 0 = none or best, 10 = worst. ' +
-    'Skip anything you are unsure of. Consistency beats completeness.');
+    'About 2 minutes. Part 1 = data doctors and studies use. ' +
+    'Part 2 = feel-goods, just for you. Part 3 = brain dump, write anything. ' +
+    'In Part 1, 0 = none or best and 10 = worst. Skip anything you are unsure of.');
   daily.setProgressBar(true);
 
   daily.addDateItem().setTitle('Date').setRequired(true);
   daily.addMultipleChoiceItem().setTitle('Who is logging?')
     .setChoiceValues(['Me', 'Parent', 'Together']).setRequired(true);
 
-  daily.addSectionHeaderItem().setTitle('How I feel');
+  // ----- PART 1: CORE -----
+  daily.addPageBreakItem().setTitle('Part 1: Core data')
+    .setHelpText('These match what doctors and lupus studies measure.');
+
+  scale_(daily, 'Lupus activity (my overall rating)', 'Not active at all', 'Very active')
+    .setHelpText('Your own overall rating of how active your lupus feels today. ' +
+      'Called a "patient global assessment" in research.');
   scale_(daily, 'Fatigue', 'No fatigue', 'Exhausted');
   scale_(daily, 'Pain', 'No pain', 'Worst pain');
+  scale_(daily, 'Pain got in the way of things', 'Not at all', 'Completely');
   daily.addCheckboxItem().setTitle('Where is the pain?')
     .setChoiceValues(['Hands / wrists', 'Knees', 'Ankles / feet', 'Elbows / shoulders',
-      'Muscles', 'Chest (call doctor if new)', 'Head', 'Stomach'])
+      'Muscles', 'Head', 'Stomach'])
     .showOtherOption(true);
+  daily.addMultipleChoiceItem().setTitle('Any joints visibly swollen?')
+    .setChoiceValues(['No', 'Yes (say which in the brain dump)', 'Not sure']);
   daily.addTextItem().setTitle('Morning stiffness (minutes)')
     .setValidation(FormApp.createTextValidation().requireNumber().build());
-  scale_(daily, 'Mood', 'Great', 'Very low');
+  scale_(daily, 'Mood (0 = great, 10 = very low)', 'Great', 'Very low');
   scale_(daily, 'Anxiety / stress', 'Calm', 'Very stressed');
 
-  daily.addSectionHeaderItem().setTitle('Sleep');
+  daily.addMultipleChoiceItem().setTitle('Hydroxychloroquine (Plaquenil) today')
+    .setHelpText('Missing this medicine is one of the strongest known flare risks.')
+    .setChoiceValues(['Taken', 'Missed', 'Not prescribed']).setRequired(true);
+  daily.addMultipleChoiceItem().setTitle('Other medicines today')
+    .setChoiceValues(['All taken', 'Missed some', 'Missed all', 'None prescribed'])
+    .setRequired(true);
+  daily.addTextItem().setTitle('Which were missed, or any dose change?');
+
   daily.addTextItem().setTitle('Hours of sleep last night')
     .setValidation(FormApp.createTextValidation().requireNumber().build());
   scale_(daily, 'Sleep quality (0 = great, 10 = terrible)', 'Great', 'Terrible');
 
-  daily.addSectionHeaderItem().setTitle('Medicines');
-  daily.addMultipleChoiceItem().setTitle('Medicines today')
-    .setChoiceValues(['All taken', 'Missed some', 'Missed all']).setRequired(true);
-  daily.addTextItem().setTitle('Which were missed, or any dose change?');
+  daily.addMultipleChoiceItem().setTitle('School / activities today')
+    .setChoiceValues(['Did everything', 'Cut back some', 'Missed part of the day',
+      'Missed the whole day', 'No school or plans today']);
 
-  daily.addSectionHeaderItem().setTitle('Possible triggers');
   daily.addTextItem().setTitle('Minutes in the sun')
     .setValidation(FormApp.createTextValidation().requireNumber().build());
   daily.addMultipleChoiceItem().setTitle('Sunscreen / sun protection')
@@ -63,15 +81,34 @@ function createLupusTracker() {
   daily.addTextItem().setTitle('Temperature (if measured, °F)')
     .setValidation(FormApp.createTextValidation().requireNumber().build());
 
-  daily.addSectionHeaderItem().setTitle('Things I can see')
-    .setHelpText('Take dated photos of rashes in the same light, next to a coin for scale.');
-  daily.addCheckboxItem().setTitle('Visible symptoms today')
+  daily.addCheckboxItem().setTitle('Symptoms today')
+    .setHelpText('Starred items: call her care team if new. ' +
+      'Take dated photos of rashes in the same light, next to a coin for scale.')
     .setChoiceValues(['Rash', 'Mouth or nose sores', 'Hair loss',
-      'Swelling (legs, ankles, around eyes)', 'Foamy or dark urine',
-      'Fingers/toes turn white or blue in cold'])
+      'Fingers/toes turn white or blue in cold', 'Headache', 'Easy bruising',
+      '* Fever', '* Swelling (legs, ankles, around eyes)', '* Foamy or dark urine',
+      '* Chest pain when breathing deeply', '* Short of breath',
+      '* Confusion or trouble thinking'])
     .showOtherOption(true);
 
-  daily.addParagraphTextItem().setTitle('Notes, observations, hypotheses');
+  // ----- PART 2: FEEL-GOODS -----
+  daily.addPageBreakItem().setTitle('Part 2: Feel-goods')
+    .setHelpText('Just for you. Here 10 = BEST. All optional.');
+  scaleUp_(daily, 'Energy for fun things', 'None', 'Lots');
+  scaleUp_(daily, 'Felt connected to friends / family', 'Not at all', 'Very');
+  daily.addTextItem().setTitle('Best part of today');
+  daily.addTextItem().setTitle('Something I did that I am proud of');
+  daily.addTextItem().setTitle('One thing I am grateful for');
+
+  // ----- PART 3: BRAIN DUMP -----
+  daily.addPageBreakItem().setTitle('Part 3: Brain dump');
+  daily.addParagraphTextItem().setTitle('Brain dump')
+    .setHelpText('Write anything at all: symptoms, feelings, theories, questions ' +
+      'for the doctor, ideas to change this form, things to try. Messy is fine. ' +
+      'We will sort it out later.');
+  daily.addCheckboxItem().setTitle('Brain dump includes (optional, helps sorting later)')
+    .setChoiceValues(['Symptom detail', 'Question for doctor', 'Hypothesis / idea to test',
+      'Idea to change this form', 'Feelings', 'Something to follow up']);
 
   daily.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
 
@@ -123,7 +160,11 @@ function createLupusTracker() {
 // ---------- helpers ----------
 
 function scale_(form, title, low, high) {
-  form.addScaleItem().setTitle(title).setBounds(0, 10).setLabels(low, high);
+  return form.addScaleItem().setTitle(title).setBounds(0, 10).setLabels(low, high);
+}
+
+function scaleUp_(form, title, low, high) {
+  return scale_(form, title, low, high);  // same 0-10 scale; 10 = best (feel-goods)
 }
 
 function num_(form, title, help) {
@@ -154,7 +195,9 @@ function buildTrends_(ss, dailySheet, labSheet) {
 
   if (dailySheet) {
     addLineChart_(t, dailySheet, 'Symptoms over time',
-      ['Date', 'Fatigue', 'Pain', 'Mood', 'Anxiety / stress'], 3, 1);
+      ['Date', 'Lupus activity (my overall rating)', 'Fatigue', 'Pain', 'Pain got in the way of things'], 3, 1);
+    addLineChart_(t, dailySheet, 'Feel-goods (higher = better)',
+      ['Date', 'Energy for fun things', 'Felt connected to friends / family'], 45, 1);
     addLineChart_(t, dailySheet, 'Sleep and sun',
       ['Date', 'Hours of sleep last night', 'Minutes in the sun'], 3, 9);
   }
