@@ -18,59 +18,71 @@ This shapes the whole design: EMS and HQ requests are drafted for the operator t
 
 ## MVP
 
-First build target: **audio logging + partner messaging**. Everything else in this document is deferred until these two work end to end.
+The MVP is a **funding demo**: the marquee capabilities on two devices with no infrastructure, built as a **foundation plus feature adds**. Start with the old minimal MVP; once it functions, each further capability is an independent, demoable feature add.
 
-**In scope**
-- **Capture and log:** each node continuously records full-fidelity audio and keeps 100% of it.
-- **Transcribe:** on-device speech-to-text produces a running transcript.
-- **Parse and label:** the transcript is structured (turns, timestamps, and who spoke where possible), and relevant details are tagged in it — names, locations, times, vehicle and callsign mentions, and the proword frames. Minimal for the MVP, but the same parsing the later skills build on.
-- **Secure:** the log is written append-only in hashed, signed, time-stamped chunks (the tamper-evident chain), encrypted at rest.
-- **Active-listen messaging:** the node listens continuously for the proword frame ("[partner], this is me ... over"), tells a framed message meant to send from ambient speech that is only logged, transcribes it, and sends it as text over the link (no network) to the partner, who sees it on the display and hears it read aloud.
-- Two nodes, so the pair can talk.
+**The always-on listening app (the spine).** The app captures audio continuously, and that one stream feeds everything: the secure log (consumes all of it, in the background), the transcriber, and a **router** that decides what each utterance means — three intents:
+- **To the partner** — send a message.
+- **To the kit** — a voice command / skill.
+- **To no one** — ambient, logged only.
 
-**No spell or magic layer in the MVP.** Messaging is the radio comms protocol — the proword frame — only; the "to-the-kit" spell invocation and the skill platform are deferred. The MVP tells apart just two things the operator's voice can mean: a framed message to the partner, and ambient audio to log.
+This supersedes the earlier two-intent, no-voice-layer MVP: the demo needs vocal control, so the "to-the-kit" intent and the skill router are now in (see the decision log).
 
-**Deferred past MVP:** stealth whisper routing (the natural first fast-follow), presence sensing, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, the distress beacon and separation alerts, the knowledge repository, the skill router and the spell/magic invocation layer, translation, and external anchoring of the log. Transcription stays in, because messaging needs it and the log reuses it.
+**Foundation (old minimal MVP, adapted)**
+- **Capture + log:** continuous full-fidelity audio, 100% kept, append-only in hashed, signed, encrypted chunks (the tamper-evident chain) — running in the background.
+- **Transcribe + parse/label:** a running transcript with relevant details tagged (names, locations, times, vehicle/callsign mentions).
+- **P2P speech-to-text messaging:** speak to the partner; it transcribes and sends the text over the P2P link (no network); the partner sees it and hears it read aloud.
+- Two devices, so the pair can talk.
 
-**Proof of concept — mock on devices you already have**
+**Feature adds (one at a time, each demoable)**
+- **A1 — Vocal control + audible response:** the command router on the "to-the-kit" intent, with spoken (TTS) replies. The spine every skill plugs into.
+- **A2 — Trauma response assistant:** first skill — a bundled, vetted protocol paced hands-free; advisory, not improvised.
+- **A3 — Intent translation (the listener):** second skill — surface a non-English speaker's intent as a word or phrase, on request.
+- **A4 — Hunter's mark:** third skill — real BLE gradient on a planted device + the behavioral classifier on labeled scenario data.
 
-The POC runs entirely on two laptops (or phones). No Jetson, LoRa node or glasses needed to demonstrate it. Most of the system is real software; only the radio and the wearable form factor are stood in for:
+= **Demo MVP.**
 
-| Piece | POC | Real part (if funded) |
+**Still deferred (post-funding / later phases):** wide passive RF sensing and presence mapping, UWB ranging, the ADS-B positioning aid, gunshot and threat detection, the distress beacon and separation alerts, the full knowledge repository, comms monitoring, external anchoring of the log, and all dedicated hardware (Jetson, LoRa, SDR, G2 glasses).
+
+**Runs on commodity devices**
+
+The demo runs on two phones (or laptops standing in for them) — no Jetson, LoRa node, glasses or SDR to show it; those are the funded hardware the demo pitches for.
+
+| Piece | Demo | Real part (if funded) |
 |---|---|---|
-| Compute | A laptop or phone | Jetson Orin |
-| The link | A direct local connection (LAN, Bluetooth or Wi-Fi Direct) with a shim that throttles it to LoRa-like limits — tiny payloads, added latency, some packet loss | LoRa (Meshtastic) node |
-| Mic / HUD / audio | Laptop mic, screen and speakers | G2 glasses + open-ear headphones |
-| Transcription, log, hash chain, proword framing | Real, offline | The same code on the brick |
+| Compute | A phone (or laptop) + a small on-device model | Jetson Orin + the large model on the car node |
+| The link | Phone P2P — BLE / WiFi Direct / Multipeer / Nearby (or a throttled local socket on laptops) | LoRa node + the adaptive-radio layer |
+| Mic / display / audio | The device's own mic, screen and speakers | G2 glasses + open-ear headphones |
+| Hunter's-mark sensing | Real BLE gradient on a planted device; classifier on scenario data | Dedicated RX sensor board (full passive monitoring) |
+| Log, transcription, skills, voice UX | Real, offline | The same logic on the brick |
 
-Keep the demo offline end to end — local link, local speech-to-text — so it matches the no-outside-resources thesis. Throttling the link to LoRa's real limits is what makes the POC honest: it proves messages get through under the constraint, not just over a fast wire.
+Keep the demo offline end to end — local P2P, on-device speech-to-text and reasoning — so it matches the no-outside-resources thesis. Be honest about live vs simulated: the hunter's-mark wide sensing is the one simulated piece; everything else genuinely runs.
 
-**Production parts (only if funded):** Jetson Orin (Nano for this slice, NX 16GB once the model and skills arrive), a LoRa node per brick, a GPS receiver for timestamps, and the G2 glasses. These are commodity parts — the POC proves the software that drives them, which is the part worth funding.
+**Stack — iterate fast in Python, port when locked**
 
-**Stack (POC) — chosen for fastest delivery**
+Iterate in Python on laptops (the phone stand-in): it wires the pieces together fastest and the heavy work is native underneath.
 
-Python, because it wires these components together fastest and the performance-critical parts run as native code underneath, so there's no speed penalty where it matters:
+| Component | Library |
+|---|---|
+| Speech-to-text | faster-whisper (CTranslate2) |
+| Audio capture | sounddevice (PortAudio) |
+| Parse and label | spaCy (small model) + rules |
+| Secure log | hashlib (SHA-256), cryptography (Ed25519, AES-GCM) |
+| On-device reasoning | a small local model (llama.cpp / MLC) for intent routing + short answers |
+| P2P transport | asyncio sockets + throttle shim now; a phone P2P `Link` impl later |
+| Text-to-speech | Piper |
 
-| Component | Library | Note |
-|---|---|---|
-| Speech-to-text | faster-whisper (CTranslate2) | Fastest local Whisper, CPU or GPU; native under the hood |
-| Audio capture | sounddevice (PortAudio) | Cross-platform mic capture |
-| Parse and label | spaCy (small model) + rules | NER for names/locations/times; regex for callsigns, plates, the proword frames |
-| Secure log | hashlib (SHA-256), cryptography (Ed25519 signing, AES-GCM at rest) | The hash chain, signing and encryption |
-| Transport + shim | asyncio sockets with a throttle/loss shim | Emulates LoRa limits; swaps for the Meshtastic Python API on real hardware |
-| Text-to-speech | Piper | Fast, offline, local |
+Port to a native always-on phone app (Swift/Kotlin or Flutter + on-device ML) once the feature set is locked; the `Link` abstraction makes the P2P swap clean and nothing above it changes. If the pitch must run on real phones sooner, that's the native track from the start.
 
-The hot paths (Whisper, hashing, crypto) are native, so Python's overhead is negligible for the POC. A later Jetson build can move hot paths to C++/TensorRT, but that's Phase 2+, not the POC.
+**Build order** — foundation first, then the feature adds in sequence:
+1. Capture + append-only hashed log on one node; verify that altering a chunk breaks the chain.
+2. Add transcription + the running transcript; parse and label it.
+3. P2P speech-to-text messaging between two nodes; display + read aloud (foundation complete).
+4. **A1** vocal control: the to-the-kit intent + command router + TTS replies.
+5. **A2** trauma assistant · **A3** intent translation · **A4** hunter's mark — each a skill on the router, added one at a time.
 
-**Build order**
-1. Capture plus an append-only hashed log on one node (a laptop for the POC); verify that altering a chunk breaks the chain.
-2. Add on-device transcription and the running transcript.
-3. Parse and label the transcript — turns, timestamps, and tagged details.
-4. Active-listen for the proword frame; tell a framed message from ambient speech and extract it.
-5. Send the text over the link (emulated for the POC) to the second node; display and read it aloud on arrival.
-6. Two nodes end to end; measure speak-to-seen latency, transcription word-error-rate, label accuracy, delivery under the emulated link limits, and storage per hour.
+Measure as you go: speak-to-seen latency, transcription WER, label accuracy, delivery under link limits, storage per hour, and per-skill success.
 
-**Done looks like:** Officer A speaks a framed message and within a second or two it appears on Officer B's screen and is read aloud, over a direct local link with no network — while both nodes keep a continuous, labeled, tamper-evident log. Shown on two laptops for the POC; the same code targets the brick.
+**Done looks like (Demo MVP):** on two devices with no network — an officer speaks to their partner and it arrives as text, read aloud; speaks a command and the kit answers by voice; invokes the trauma assistant and is walked through a protocol hands-free; gets a non-English speaker's intent surfaced on request; and casts hunter's mark to track a planted device by its signal — all while both devices keep a continuous, tamper-evident log in the background.
 
 ## Architecture
 
@@ -502,3 +514,6 @@ FIPS-validated crypto (which unlocks carrying criminal-justice information over 
 | 2026-11-29 | POC built in Python, chosen for fastest delivery; performance-critical work runs in native libraries (faster-whisper/CTranslate2, hashlib, cryptography) | Fastest path to a working demo with no runtime penalty where it matters; a later Jetson build can move hot paths to C++/TensorRT |
 | 2026-12-16 | Add "hunter's mark": designate and track a quarry by RF fingerprint and/or a trainable behavioral (motion) pattern; gradient-and-contain pursuit with last-seen prediction | Turns a lost pursuit into a bounded search; value is search-space collapse, not a pinpoint; advisory, device/behavior not person, never a force cue |
 | 2026-12-16 | The fundable artifact is a scoped two-phone demo: real BLE gradient tracking + the hunter's-mark UX + the behavioral classifier on labeled scenario data, honest about what is live vs simulated | Phones can't do the wide passive sensing (the reason for the brick), but can honestly show the concept and value to elicit funding for the real hardware build |
+| 2026-12-16 | MVP redefined as a funding demo: foundation (capture, background secure log, transcribe, P2P messaging) plus feature adds (A1 vocal control + TTS, A2 trauma assistant, A3 intent translation, A4 hunter's mark), built one at a time | Start from the working old MVP and iterate; each add is independently demoable and strengthens the pitch |
+| 2026-12-16 | Architecture spine is an always-on listening app: one capture loop feeds the background secure log, the transcript, and a three-intent router (partner / kit / ambient) | Vocal control needs the to-the-kit intent, so the skill router is now in the MVP — supersedes the earlier two-intent, no-voice-layer MVP |
+| 2026-12-16 | Iterate in Python on laptops (phone stand-in); port to a native always-on phone app once the feature set is locked; the Link abstraction makes the P2P swap clean | Fastest iteration on the existing scaffold; the real-phone native build is a later port unless the pitch requires phones sooner |
