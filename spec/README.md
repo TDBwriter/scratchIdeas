@@ -11,7 +11,10 @@ Scope: the MVP from [`../partnerLink.md`](../partnerLink.md) — capture, transc
 - [`03-messaging.md`](03-messaging.md) — active-listen frame detection, send/receive, present + speak
 - [`04-link-shim.md`](04-link-shim.md) — LoRa-constraint link emulator
 - [`05-test-harness.md`](05-test-harness.md) — two-node run, metrics, acceptance
+- [`06-router-and-vocal-control.md`](06-router-and-vocal-control.md) — feature add A1: three-intent router + vocal control + the Skill interface
 - [`decisions.md`](decisions.md) — spec-review decisions (resolved open questions)
+
+Specs 00–05 are the **foundation** (the old minimal MVP). Specs 06+ are the **feature adds** that build the demo MVP (A1 here; A2 trauma, A3 translation, A4 hunter's mark to follow). See `../partnerLink.md` → MVP.
 
 ## Conventions
 - Each spec: **Purpose · Data · Interface · Behavior · Acceptance tests · Deferred · Open questions** (resolved ones move to a **Resolved** section citing `decisions.md`).
