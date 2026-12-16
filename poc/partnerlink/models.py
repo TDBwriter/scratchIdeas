@@ -86,3 +86,32 @@ class LogRecord:             # one secured entry
     prev_hash: str           # hex
     hash: str                # SHA-256 over the record's canonical bytes (hex)
     sig: bytes               # Ed25519 over hash
+
+
+# --- Routing / vocal control (spec 06, feature add A1) ---
+
+class Intent(Enum):
+    TO_PARTNER = "TO_PARTNER"
+    TO_KIT = "TO_KIT"
+    AMBIENT = "AMBIENT"
+
+
+@dataclass(frozen=True)
+class Command:               # a parsed kit invocation
+    skill: str               # resolved skill name
+    args_text: str           # the utterance after the invocation
+    segment: TranscriptSegment
+
+
+@dataclass(frozen=True)
+class Response:              # what a skill returns, rendered to display + TTS
+    text: str                # shown on HUD / console
+    speech: Optional[str] = None   # spoken via TTS; None = silent
+    hold_floor: bool = False # True if the skill now owns subsequent utterances
+
+
+@dataclass(frozen=True)
+class RouteResult:
+    intent: Intent
+    frame: Optional[Frame] = None        # when TO_PARTNER
+    response: Optional[Response] = None   # when TO_KIT
