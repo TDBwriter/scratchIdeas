@@ -218,3 +218,33 @@ This project is built to be used **openly**, including where a regime bans it. T
 
 **What we deliberately don't do, and why it wouldn't even work.** We don't build a covert camouflage / anti-forensic playbook — the "disguise it as innocent traffic so no authority suspects, and erase the evidence on seizure" material. Beyond the boundary reasons in §8, it is poor engineering for the threat it claims to counter: gadget camouflage such as a hidden radio in a calculator does not defeat a state adversary — baseband and cell-tower metadata, RF signatures, and a physical search all defeat it, and the tunnel collapses the moment a platform changes a policy. People genuinely at risk are better served by established, audited tools (Tor, Signal, GrapheneOS, well-studied operational security) than by bespoke camouflage, so we point there rather than reinvent it badly.
 ```
+
+## Appendix B: Resume notes (summary of where this stands)
+
+**Most promising version, in one line:** a private, ad-free, device-respecting network with a non-cash internal credit economy and opt-in shared compute, published open-source and built to outlast any single gatekeeper.
+
+**Pillars, ranked by promise/feasibility:**
+1. Non-cash credit economy (elastic issuance, demurrage, bounded transfer). This is the keystone: it removes the money-transmission, laundering and cornering problems by construction. *High.*
+2. Hardware-attested identity (Apple App Attest, Android Play Integrity/Keystore) for one device, one earning identity. *High.*
+3. Private, ad-free communication: federation for reach, local mesh for resilience, LoRa as a survival backchannel. *High / medium / niche.*
+4. Local-first compute for the user's own experience. Desktops and plugged-in nodes are the real shared-pool donors. *Medium.*
+5. Pay-the-viewer ads, closed-loop credits only (Brave/BAT model). *Optional.*
+
+**Realistic Phase 1 build:** a PWA client plus a small federated ledger with hardware identity, credit issuance/demurrage, private messaging/content, and local-first rendering. Internet first, local mesh as the resilience layer. No cash, no ads, no LoRa yet.
+
+**Phones serve themselves; they don't donate in the background.** Modern phone chips are fast, but mobile OSes suspend background tabs and apps within seconds to minutes. Sustained GPU/NPU load throttles on heat within minutes and drains the battery visibly, and per-app energy use is shown in OS settings. WebGPU is the dependable browser path; WebNN (NPU access) was still experimental as of 2026. Device capability varies 10–50× between phones. So phones do bursty, foreground, on-demand work for their own user, and contribute to the pool only in an explicit opt-in "contribute while charging" mode.
+
+### Reference setup: home anchor node
+
+A hardwired, always-on desktop as the network's anchor, with phones as thin clients:
+
+- **Tailscale** (WireGuard mesh) links phone ↔ desktop, with stable `100.x` addresses, NAT/CGNAT traversal and DERP relay fallback. Desktop: `tailscale up --advertise-exit-node` (optionally `--advertise-routes` for the home LAN). Phone: the Tailscale app (a system VPN, which *is* allowed to run in the background).
+- **Local AI** (Ollama / llama.cpp / LM Studio) on the desktop, reachable **only on the tailnet**: bind to the Tailscale IP or use `tailscale serve`. The phone uses Open WebUI or any OpenAI-compatible client, and the desktop GPU does the work.
+- **Mesh role:** Reticulum (RNS) on the desktop with an RNodeInterface (USB LoRa board) plus a TCPServerInterface on the tailnet IP bridges radio ↔ internet. Sideband on Android connects to it. Simpler alternative: a Meshtastic node with its MQTT module feeding a `mosquitto` broker on the desktop. The desktop also hosts relay, shard storage and ledger/federation duties.
+- **Reduce gatekeeper dependency:** Headscale (self-hosted control server), your own DERP relay, Tailscale ACLs that limit the phone to the AI and mesh ports, and tailnet lock.
+- **Caveats:** if the home internet goes down, the tailnet goes down (LoRa carries only tiny payloads). The desktop is a single point of failure, so add a UPS and later a second anchor. Phones run one VPN at a time, and home upload bandwidth caps how many remote users it can serve.
+
+### Open threads to resume
+- Re-run a research pass to firm up the Sources and legal numbers.
+- Work through the §11 decisions (main ones: cash to creators ever? closed-loop vs cash ad model?).
+- Possibly add an executive summary at the top of this doc based on this appendix.
