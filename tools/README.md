@@ -74,7 +74,7 @@ Every clip gets the same kit, with the same names, so it works the same way in R
 **What it finds on its own, and what it doesn't**
 
 - It finds the near-black loading screen and puts the title card there. The cold open is the start of the range you give it.
-- It finds the menus and cuts them, so the Short is the action and nothing else: the inventory, the map, the journal, breach protocol, the pause menu. On an ultrawide recording the game draws every menu at 16:9 with black bars down both sides, while gameplay fills the frame and its HUD reaches the edges; on your recordings the bars measure 2 out of 255 in a menu and 55 or more in gameplay. `--keep-menus` keeps them in. In-world screens, like a terminal V reads, fill the frame and aren't menus; cut those, and any other dead space, with `--cut FROM-TO` in recording time.
+- It finds the menus and cuts them, so the Short is the action and nothing else: the inventory, the map, the journal, breach protocol, the pause menu. On an ultrawide recording the game draws every menu at 16:9 with black bars down both sides, while gameplay fills the frame and its HUD reaches the edges; on your recordings the bars measure 2 out of 255 in a menu and 55 or more in gameplay. `--keep-menus` keeps them in. In-world screens, like a terminal V reads, fill the frame and aren't menus; cut those, and any other dead space, with `--cut FROM-TO` in recording time. Or give the pieces to keep instead: `--picks picks.csv` takes the story cut's CSV (`from,to,beat`, recording time, an empty `to` running to the end), starts the Short at the first piece, ends it at the last, and cuts everything between them (added December 8, 2026, for the gang-encounter Shorts). The sound fades over 15 milliseconds at each jump cut, so the cuts don't click. `--inset FROM-TO=X,Y,W,H@PLACE@WIDTH` lays a panel of the full frame into the Short, scaled, over that stretch: X,Y,W,H in the recording's pixels, PLACE where its middle sits from top (0) to bottom (1), WIDTH its width in the Short (default 1040). It's for what the 9:16 window cuts off: a shard, which has to be whole and readable for at least five seconds a page, and the scanner's DATA panel under a tagged ganger (both decided December 10, 2026). While a shard is inset, move the window to the frame's edge (`--crop <t>=0`), or the same panel shows behind the inset, larger and cut off. `--number N` with `--series` replaces that number's file, for a redo.
 - It doesn't choose V's stats. `--stats FROM-TO` names frames of a menu with V in it (the inventory screen, say), anywhere in the recording; they open and close the Short, sliced to fit its frame. `--stats-open` and `--stats-close` take different frames for each end. Since November 21 the opening template (`opening_stats.py`, below) puts V's stats on the loading screen instead, so a Short takes them with `--stats-close` only; how the template sits in the 9:16 frame is still to be decided. The default slices take Level and Street Cred from the inventory screen's top left, then V head to toe; `--stats-slices` sets others, top to bottom, each as x,y,w,h from 0 to 1 across the game's 16:9 menu. Every jump cut, including the ones into and out of V's stats, gets a VHS glitch.
 - It can't tell where the run, the skit breaks, the flashbacks, the coup de grace and the close begin. Those come from `--phase`. With Claude Code, the `skate-short` skill reads the contact sheets and proposes the times for you to check.
 - It doesn't choose the crop. The window sits in the middle, full height, until `--crop` and `--punch` move it, in recording time:
@@ -151,7 +151,7 @@ The crop plan's Resolve numbers assume a 1080x1920 timeline and Resolve's defaul
 
 Every clip goes through these steps, in this order (decided November 21, 2026):
 
-1. **The opening template gates the clip and populates its loading screens** (`opening_stats.py`, the `opening-stats` skill). A clip missing a key element is rejected, and nothing after this runs on it. An accepted clip gets a full copy, `<clip> with stats.mp4`, with V's stats on every loading screen.
+1. **The opening template gates the clip and populates its loading screens** (`opening_stats.py`, the `opening-theme` skill). A clip missing a key element is rejected, and nothing after this runs on it. An accepted clip gets a full copy, `<clip> with stats.mp4`, with V's stats on every loading screen.
 2. **You trim the populated copy for content,** in DaVinci Resolve or however you like, and export it.
 3. **The menu cut** takes every menu and inventory screen out of your trimmed version (`menu_cut.py`, the `menu-cut` skill).
 4. **The transitions** put a VHS glitch on the cuts you pick (`vhs_transitions.py`, the `vhs-transitions` skill).
@@ -161,6 +161,34 @@ Cutting the individual clips out of a longer recording comes later. The vertical
 **Game overs out** (decided December 2, 2026): `game_over_merge.py` (the `game-over-merge` skill) cuts a clip's game overs and failed attempts out and hides each join under V's optics rebooting, with her stats at that point and her line "Uhh... Need to see Vik."
 
 **The story cut** (decided November 21, 2026) does the trim and the transitions to your direction, on the menu cut's version: `story_cut.py` (the `story-cut` skill) joins the pieces picked for your beats, with a VHS glitch on every join, into a wide version with the widescreen loading screen and a version ready for the vertical crop, with the vertical loading screen (`vertical_loading.py`). `skate_short.py` makes the vertical Short from the second.
+
+### Where the files go: the library
+
+The clips stay where Steam saves them, in your Videos folder. Everything the tools make goes into the library beside them, `545R-LoChrome` (decided December 3, 2026):
+
+- **`545R-LoChrome\`**, the top level: the canon, the versions you've uploaded. You move them here yourself; a better edit or playthrough replaces one later.
+- **`_Finals\`**: finished renders, ready to upload. The tools write their finished render here: `game_over_merge.py`'s `<clip> no game overs.mp4`, `story_cut.py`'s `<name> wide.mp4` and `vhs_transitions.py`'s `<clip> transitions.mp4`. The vertical Short made from a story cut is moved here from its kit.
+- **`_Templates\`**: what every video is made from: `cyberpunk2077-opening-template.json`, the approved widescreen and vertical loading screens, the approved gang-encounter Short's picks and options, V's chosen line and the MiniDV LUT.
+- **`_Versions and tests\`**: everything else the tools make: the opening checks and populated copies, the menu cuts, the story cuts' folders, the vertical loading screens, the merge folders, the skate kits, and drafts and discards.
+
+`library.py` finds the library from the clip each tool is given: a folder above the clip that holds `_Templates` (the clip is in the library), else one beside the clip that does (the clip is in Videos). A tool given a clip from Videos, `_Finals` or the top level writes into `_Versions and tests`; given one already in `_Versions and tests`, it writes beside it, so a clip's versions stay together. Each tool's `--out` still overrides. With no library, everything goes beside the clip, as before.
+
+**The template in use is the copy in `_Templates`.** The tools read it first, then a copy beside the video, then this repo's. Change the template by editing the `_Templates` copy, and copy it back here to keep the change.
+
+**Two kinds of video** (decided December 3, 2026), for YouTube's Videos and Shorts:
+
+- **Videos:** the long-take missions, like `545R-Regina-HippocraticOath`. Each tells the mission's story as a cinematic playthrough that's easy to follow. They go into playlists by fixer. `game_over_merge.py` is made for these.
+- **Shorts,** of three kinds: random gang encounters, street life scenes, and other items of interest. `story_cut.py` and `skate_short.py` make them.
+
+**Names, in sequence** (decided December 8, 2026): a finished Short is named `545R-<series>-<NNN>.mp4`. That's the library's prefix (the part of its name before the first dash), the series, and a three-digit number counting up within the series. The first three were:
+
+- `545R-Gangers-001`: gang encounters;
+- `545R-StreetVignette-001`: the woman in the fog;
+- `545R-StreetVignette-002`: the grisly discovery, so a scene with no action counts as a street vignette.
+
+The series for other items of interest isn't named yet. A Video is named for its fixer and mission instead, like `545R-Regina-HippocraticOath`. `skate_short.py --series <series>` moves the finished Short into `_Finals` as the next in its series, counting what's in `_Finals` and at the top level. `python tools/skate-short/library.py next "<clip>" <series>` prints that name for any other tool's output.
+
+**The gang-encounter Short** (approved December 8, 2026, on `Cyberpunk 2077 - 2026-12-04 10-44-52 PM`; the `gang-encounter` skill): V comes upon a gang, scouts and tags them, fights them and leaves, cut to under three minutes with every bit of looting out, cropped to 9:16 with the skate look, all from `skate_short.py` with `--picks`. Encounters have no game over, so they skip the opening gate. The approved picks and options are in the library's `_Templates`.
 
 ### `skate-short/opening_stats.py`: the opening template
 
@@ -181,13 +209,13 @@ They're found by matching parts of the game's UI that look the same in every cli
 
 **V's turn** (December 11, 2026): the longest turn long enough (`v_min_seconds`) in the main menu visit; if that visit has none, the one long enough nearest it, with a note that it comes from another visit. Before this, a turn in the main visit of any length, even a blip, shut out every other visit. On `Cyberpunk 2077 - 2026-12-11 12-52-41 AM` the full-screen preview is open for under a second, and V turns on the equipment screen at 34:17 and 34:40. A turn from the equipment screen is cut from V's box there (`layout.v_equipment` in the template), which leaves out the weapon slots, the tabs and the gear column, and padded with black to the preview's box, so it lands where the preview's would. V is at the same scale on both screens. The report records which screen it came from (`turn_source`), and `vertical_loading.py` cuts V from the same box.
 
-**The template is one file,** `cyberpunk2077-opening-template.json`. It holds the key elements and minor details, every coordinate and timing in the layout, the detection settings, those UI references (as embedded PNGs) and the four crops that set the template. A copy is kept with the videos being checked (`C:\Users\<you>\Videos`): the tool reads the copy beside the video it checks, then the one beside the script (this repo's, the versioned record), and `--template` names another. The report says which it used. Change the template by editing that file; copy it back here to keep the change. The keyframes (one every 3 seconds in Steam's footage) locate the loading screen and the menu stretches; the menu stretches are then read four frames a second, and the edges of the game over, the loading screen and V's turn are found to the frame.
+**The template is one file,** `cyberpunk2077-opening-template.json`. It holds the key elements and minor details, every coordinate and timing in the layout, the detection settings, those UI references (as embedded PNGs) and the four crops that set the template. The copy in use is in the library's `_Templates` (see "Where the files go" above): the tool reads that one, then a copy beside the video, then the one beside the script (this repo's, the versioned record), and `--template` names another. The report says which it used. Change the template by editing that file; copy it back here to keep the change. The keyframes (one every 3 seconds in Steam's footage) locate the loading screen and the menu stretches; the menu stretches are then read four frames a second, and the edges of the game over, the loading screen and V's turn are found to the frame.
 
-**What it makes,** in `<clip> opening` beside the clip, or in `--out`:
+**What it makes,** in `<clip> opening` in the library's `_Versions and tests`, or in `--out`:
 
 - `report.txt` and `report.json`: accepted or rejected, what's missing, where each key frame is, every game over that leads into a loading blank, and every loading screen populated;
 - `key frames.jpg`: a still of each key frame it used, or NOT FOUND;
-- once accepted: **`<clip> with stats.mp4`, beside the clip** (or `--video-out`): the whole clip with V's stats on every loading screen, blended with Lighten so the black drops out and each loading screen's counter shows through. The clip itself is never changed. Also `loading screens.jpg`, a still from each populated loading screen; `layout guide.png`, with every element boxed and the open slots marked; and `layer_static.png`, everything but V.
+- once accepted: **`<clip> with stats.mp4`, beside that folder** (or `--video-out`): the whole clip with V's stats on every loading screen, blended with Lighten so the black drops out and each loading screen's counter shows through. The clip itself is never changed. Also `loading screens.jpg`, a still from each populated loading screen; `layout guide.png`, with every element boxed and the open slots marked; and `layer_static.png`, everything but V.
 
 **Every loading screen** is found from the keyframes and then read frame by frame for where it starts and ends, game over or not. Each gets the same layout, cut from the same menu visit, for `--length` seconds or until it ends. Loading screens shorter than `--min-loading` (default 1.5 seconds) are left as they are and listed in the report. The copy is encoded in HEVC on an NVIDIA card where one works (it's tried on a few frames first), else in x264, keeping full-range color; the sound is copied untouched. Before November 21's change the tool made a ProRes layer for Resolve and a preview of the opening alone; those are gone.
 
@@ -205,7 +233,7 @@ The full copy (every loading screen) was added afterwards and tested only on a m
 
 ### `skate-short/menu_cut.py`: cut the menus out of a clip
 
-Cuts every menu and inventory screen out of a clip and writes the result beside it as `<clip> no menus.mp4`; the clip itself is never changed (decided November 21, 2026: "removing all the menus and inventory screens. not the loading screen"). With Claude Code it runs as the `menu-cut` skill, separate from `skate-short`.
+Cuts every menu and inventory screen out of a clip and writes the result into the library's `_Versions and tests` as `<clip> no menus.mp4`; the clip itself is never changed (decided November 21, 2026: "removing all the menus and inventory screens. not the loading screen"). With Claude Code it runs as the `menu-cut` skill, separate from `skate-short`.
 
 - **Cut:** every stretch where both outer 240-pixel strips stay black (brightest pixel 12 or under, read at 344x144) and the frame isn't a loading screen: the hub, inventory and backpack, map, journal, skills and perks, crafting, cyberware, breach protocol and the pause menu. Stretches under 0.4 seconds are flickers, not menus; a tenth of a second goes either side of each cut.
 - **Kept:** loading screens (mean brightness under 3, counter and all; the skills and game over screens are dark too, at 8 to 15, so ffmpeg's `blackdetect` won't separate them), and every game over: FLATLINED is looked for four times a second, and its whole stretch is kept, with the loading screen after it, until gameplay comes back. That also keeps a loading screen carrying the opening's stats overlay, which isn't black.
@@ -223,13 +251,13 @@ python tools/skate-short/menu_cut.py "D:\Recordings\takedown.mp4"
 
 ### `skate-short/vhs_transitions.py`: VHS glitches on the cuts you pick
 
-The last step of the pipeline (decided November 21, 2026). It puts the treatment's VHS glitch on each cut you designate: the colors split, tape static washes over the picture, and a bright tracking line rolls down the frame, from 0.12 seconds before the cut to 0.18 after (`--before`, `--after`). The sound isn't touched. The result is written beside the clip as `<clip> transitions.mp4`, with a CSV of where each transition went; the clip itself is never changed.
+The last step of the pipeline (decided November 21, 2026). It puts the treatment's VHS glitch on each cut you designate: the colors split, tape static washes over the picture, and a bright tracking line rolls down the frame, from 0.12 seconds before the cut to 0.18 after (`--before`, `--after`). The sound isn't touched. The result is written into the library's `_Finals` as `<clip> transitions.mp4`, with a CSV of where each transition went in `_Versions and tests`; the clip itself is never changed.
 
 Pick the cuts any of three ways, and mix them:
 
 - **`--at TIME`:** a time in the clip, as seconds, MM:SS or HH:MM:SS. Repeat it.
 - **`--markers FILE.edl`:** markers you put on the cuts in DaVinci Resolve, exported with Timelines > Export > Timeline Markers to EDL, from a timeline holding the clip from its start. `--timeline-start` if the timeline doesn't start at 01:00:00:00.
-- **`--cut N`:** a cut the menu cut made, by its number in that cut's report (`<clip> menu cut/report.json`, found beside the clip). Repeat it, or give a list: `--cut 2,5,7`. A menu cut at the very start or end has no join, and is skipped with a note.
+- **`--cut N`:** a cut the menu cut made, by its number in that cut's report (`<clip> menu cut/report.json`, found with the clip's other versions). Repeat it, or give a list: `--cut 2,5,7`. A menu cut at the very start or end has no join, and is skipped with a note.
 
 Two picks closer together than the glitch is long are merged. `--check-only` lists where the transitions go and stops.
 
@@ -271,10 +299,10 @@ from,to,beat
 
 Each piece's ends move to the nearest frame, and the sound fades over 15 milliseconds at each join, so nothing pops. The story has to stay under three minutes (`--max`).
 
-- **Wide:** the pieces as they are, the widescreen loading screen and all, as `<name> wide.mp4` beside the clip.
+- **Wide:** the pieces as they are, the widescreen loading screen and all, as `<name> wide.mp4` in the library's `_Finals`.
 - **For the vertical crop:** the same, with the vertical loading screen (`vertical_loading.py`) over black for the whole loading screen, in the 9:16 window, as `<name> cut/<name> for vertical.mp4`. It looks wrong wide; `skate_short.py` makes the vertical Short from it with `--keep-menus --no-loading` and the crop at the window position (0.5) through the loading screen. The first piece has to run from the start of the clip through the loading screen.
 
-The folder `<name> cut` gets `plan.csv` (each piece's place in the story and in the clip, and what happens), `joins.json`, `transitions.csv` and each version without its glitches. `--versions wide` or `vertical` makes one; `--check-only` plans and stops.
+The folder `<name> cut`, with the clip's other versions, gets `plan.csv` (each piece's place in the story and in the clip, and what happens), `joins.json`, `transitions.csv` and each version without its glitches. `--versions wide` or `vertical` makes one; `--check-only` plans and stops.
 
 ```
 python tools/skate-short/story_cut.py "D:\Recordings\takedown no menus.mp4" --picks picks.csv --name "takedown story" --check-only
@@ -285,6 +313,35 @@ With Claude Code it runs as the `story-cut` skill, which also holds the user's r
 
 **Tested** on November 21, 2026 on `545R-Takedown-000` with the picks for its story v2 and v3 (19 pieces, 2:27.9): the wide version came out identical to v2, frame for frame, and the version for the vertical crop matched v3's but for V's starting pose on the loading screen; all 18 joins landed at the same times. About three and a half minutes for both versions.
 
+### `skate-short/subcon_cut.py`: a SubCon gig's mission edit and Short from one plan
+
+The LoChrome SubCon storyline (directed December 11, 2026; the `subcon-story` skill): V is a street journalist pushing Cheap Truth, and photo mode is her micro-drone. One JSON plan gives two cuts of a gig:
+
+- **The mission edit:** wide, the whole gig, opening on the first attempt's game over with V's stats on the loading screen. It goes to `_Finals`.
+- **The SubCon Short:** vertical, the facts of the case, as `LoChrome-SubCon-<NNN>-<GigName>.mp4` in `_Finals`.
+
+Each is a list of pieces:
+
+- **`clip`:** a stretch of the recording or another source. In the vertical version it's cropped to a 9:16 window and can carry the scanner's DATA panel and the subtitles as insets.
+- **`vload`:** the vertical loading screen from `vertical_loading.py`.
+- **`drone`:** a photo-mode still flown in, snapped (a flash and a shutter) and flown out. Wide shows the photo in its film frame; vertical shows it as a print.
+- **`read`:** V's look at a body, frozen, while a shard pops in for five seconds.
+- **`slam`** (vertical only): a kill for a skate-video slams section. On each of its `hits` the frame punches in, shakes and flashes white for a frame or two, then settles. Chain them with `"cut": false` for hard cuts.
+
+A piece can come from another recording, named under `sources` (`"source": "junk"`). In the vertical version, a clip's `x` can be keyframes, `[["2:38:31.0", 0.578], ...]`, so the window follows a subject while the camera pans; linear between keys. A plan's `subs_box` (`[x, y, w, h]` on the 3440x1440 frame) sets the strip the subtitles are cut from. It's laid full width over the window's cut-off copy of the line, so a tight box makes the text larger.
+
+Every vertical piece can carry the gig's name at the top. It's cut from the HUD (the quest tracker, NEW JOB, JOB COMPLETE) and keyed off its background.
+
+The pieces render one by one into the plan's work folder. Then they're joined with a VHS glitch on every cut, except where a piece says `"cut": false`. The vertical version also gets the MiniDV grade, grain and scanlines, and is encoded with x264. The wide version is HEVC at constant quality.
+
+```
+python tools/skate-short/subcon_cut.py "<plan>.json" --check
+python tools/skate-short/subcon_cut.py "<plan>.json" --only 12,20
+python tools/skate-short/subcon_cut.py "<plan>.json" --versions vertical,wide --reuse
+```
+
+**Tested** on December 11, 2026 on Needle in a Haystack (`Cyberpunk 2077 - 2026-12-11 12-52-41 AM`): a 33-piece Short (5:14) and a 14-piece mission edit (12:15). The plan is `needle plan.json` in that gig's folder in `_Versions and tests`. Also used for the vest-to-body-armor Short, v2 (47 s): spins in the vest and the armor, a 27-second slams section of eleven Maelstrom kills from two recordings, and the vendor's lines. Its plan is `vest slams plan.json` in `...vest to body armor vertical\v2 slams`.
+
 ### `skate-short/game_over_merge.py`: game overs out, the join hidden under V's optics rebooting
 
 Cuts the game overs, and the failed attempts they end, out of a clip and joins the run to the take that succeeds (decided December 2, 2026). The two takes never line up exactly (the camera is at a slightly different height and place each time), so a dissolve shows a double image; the join is hidden instead, as the template's `game_over_merge` section sets out:
@@ -292,7 +349,7 @@ Cuts the game overs, and the failed attempts they end, out of a clip and joins t
 - **The glitch:** the last 0.6 seconds of the failed take tear, split their colours, corrupt in blocks and flash a red `KIROSHI OPTICS // SIGNAL FAULT`, then collapse to a line and go black, like an old monitor switching off. Its sound breaks up into static.
 - **The boot screen:** 2.5 seconds of the refurbished optics restarting (prior owners, warranty void, a drifting retinal mount), then V's stats as they are at that point, then a recalibration bar and REBOOT; the text clears before the picture comes back. Chirps land with the lines.
 - **The power-on:** the first 0.7 seconds of the take that succeeds switch on from a bright line, the glitch fading out.
-- **V's line:** once play has resumed, V says "Uhh... Need to see Vik.", her own voice cut from `545R-004-LoChrome-HowToBlendInTheAfterlife.mp4` (38.85 to 39.32 s) and `545R-000-LoChrome-Choices.mp4` (37.25 to 38.28 s), looked for beside the clip. The game's sound dips 9 dB under her.
+- **V's line:** once play has resumed, V says "Uhh... Need to see Vik.", her own voice cut from `545R-004-LoChrome-HowToBlendInTheAfterlife.mp4` (38.85 to 39.32 s) and `545R-000-LoChrome-Choices.mp4` (37.25 to 38.28 s), looked for beside the clip, then in the Videos folder that holds the library. The game's sound dips 9 dB under her.
 
 **V's stats** are read from the clip's own menus with Windows' text recognition (`win_ocr.ps1`, Windows.Media.Ocr): Level, Street Cred, carry weight and eddies from the top bar; attribute and perk points from the hub's LEVEL UP badge (its dark digits on coloured squares are read from the darkest colour channel, enlarged); the weapons and their ammo from the inventory's labels; Skill Progression from the skills page. Each crop is read at two sizes and the richer reading wins. They come from the menu visit closest before the merge, its most typical frame; an element with no visit before comes from the closest after, with a note. **A stat that can't be read is left out** (the user's rule: "leave out any stat that can't be gleaned from the original video file").
 
@@ -302,7 +359,7 @@ python tools/skate-short/game_over_merge.py "D:\Recordings\gig.mp4" --merge 376.
 python tools/skate-short/game_over_merge.py "D:\Recordings\gig.mp4" --merge 376.6-665.5
 ```
 
-`--merge FROM-TO` leaves the failed take at FROM and picks up the take that succeeds at TO (clip times; repeat it for each join). `--suggest` finds each game over, puts TO just after its respawn and FROM at the moment in the take before that looks most like that spot. `--check-only` reads the stats and writes a still of each boot screen. The folder `<clip> merge` gets `merges.json` (each merge's stats, the menu frames they came from, the raw readings and the boot text), the stills, and the merge pieces. The result, `<clip> no game overs.mp4` beside the clip, is HEVC at constant quality.
+`--merge FROM-TO` leaves the failed take at FROM and picks up the take that succeeds at TO (clip times; repeat it for each join). `--suggest` finds each game over, puts TO just after its respawn and FROM at the moment in the take before that looks most like that spot. `--check-only` reads the stats and writes a still of each boot screen. The folder `<clip> merge`, in the library's `_Versions and tests`, gets `merges.json` (each merge's stats, the menu frames they came from, the raw readings and the boot text), the stills, and the merge pieces. The result, `<clip> no game overs.mp4` in the library's `_Finals`, is HEVC at constant quality.
 
 **Tested** on December 2, 2026 on `Cyberpunk 2077 - 2026-11-24 7-09-30 PM` (25:36, two game overs): one merge from the first approach at 6:16.6 to the final run at 11:05.5 dropped both game overs and the second attempt. It read Level 6, Street Cred 12, 80,893 eddies, 15/210 carry weight and an assault rifle with 139 rounds and an axe from the menus at 0:18 to 0:25; it left out attribute and perk points, which V had spent by then (the badge is on the hub at 0:02 and gone at 0:25).
 

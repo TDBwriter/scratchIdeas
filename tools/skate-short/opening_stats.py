@@ -23,7 +23,8 @@ the clip the game over falls, a short turn, and a pop-up over the inventory.
 Rejected: writes the report and a contact sheet of what it found, and exits
 with status 2. Nothing else is made, and the later steps don't run on it.
 Accepted: populates every loading screen in the clip (decided November 21,
-2026). It writes a full copy of the clip, "<clip> with stats.mp4" beside it,
+2026). It writes a full copy of the clip, "<clip> with stats.mp4" (in the
+library's "_Versions and tests", see library.py, else beside the clip),
 with V's stats on the black of every loading screen, the same layout on each;
 a sheet with a still from each loading screen; and a layout guide. The clip
 itself is never changed. After this come the user's own trim, then the menu
@@ -32,9 +33,9 @@ cut (menu_cut.py), then the transitions (vhs_transitions.py).
 Everything the template is lives in one file, cyberpunk2077-opening-template.json:
 the key elements, the layout, the parts of the game's UI the key frames are
 matched by (cut from 545R-Takedown-000), and the user's own crops that set it.
-The tool reads the copy beside the video it checks, so the template travels
-with the videos; failing that, the copy beside this script. --template names
-another.
+The tool reads the copy in the library's _Templates (library.py), so the
+template travels with the videos; failing that, the copy beside the video, then
+the copy beside this script. --template names another.
 
 Needs ffmpeg and ffprobe on the PATH, and Python 3 with numpy, scipy and
 Pillow. The layout is made for 3440x1440 footage.
@@ -50,6 +51,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import library
 
 try:
     import numpy as np
@@ -102,12 +105,16 @@ def template_image(entry):
 
 
 def find_template(video, given):
+    """--template, else the library's _Templates, else beside the video, else beside this script."""
     if given:
         return Path(given)
+    found = library.template(video, TEMPLATE_NAME)
+    if found:
+        return found
     for folder in (Path(video).parent if not os.path.isdir(video) else Path(video), HERE):
         if (folder / TEMPLATE_NAME).exists():
             return folder / TEMPLATE_NAME
-    die(f"no {TEMPLATE_NAME} beside the video or in {HERE}")
+    die(f"no {TEMPLATE_NAME} in a library's {library.TEMPLATES}, beside the video or in {HERE}")
 
 
 # ---------------------------------------------------------------- helpers
@@ -794,9 +801,10 @@ def main():
     ap = argparse.ArgumentParser(description="Check a clip for the opening template (game over, then V's "
                                              "stats on the loading screen) and build the overlay.")
     ap.add_argument("video", help="an MP4, or a Steam clip folder (holds session.mpd)")
-    ap.add_argument("--out", help="folder for the results (default: '<clip> opening' beside the clip)")
-    ap.add_argument("--template", help=f"the template file (default: {TEMPLATE_NAME} beside the video, "
-                                       "or else beside this script)")
+    ap.add_argument("--out", help="folder for the results (default: '<clip> opening' in the library's "
+                                         "versions and tests, else beside the clip)")
+    ap.add_argument("--template", help=f"the template file (default: {TEMPLATE_NAME} in the library's "
+                                       "_Templates, else beside the video, else beside this script)")
     ap.add_argument("--within", type=float,
                     help="a game over starting later than this many seconds into the clip is noted in the "
                          "report; it doesn't block (default: the template's, 60)")
@@ -805,7 +813,8 @@ def main():
                          "its end (default: the template's, 8.98, as in the approved edit)")
     ap.add_argument("--min-loading", type=float, default=1.5,
                     help="shortest loading screen to populate, in seconds (default 1.5); shorter ones are listed")
-    ap.add_argument("--video-out", help="the populated copy (default: '<clip> with stats.mp4' beside the clip)")
+    ap.add_argument("--video-out", help="the populated copy (default: '<clip> with stats.mp4' with the other "
+                                               "results)")
     ap.add_argument("--check-only", action="store_true", help="find the key frames and report; render nothing")
     args = ap.parse_args()
     need("ffmpeg"), need("ffprobe")
@@ -819,10 +828,10 @@ def main():
     stem = Path(args.video.rstrip("/\\")).stem
     if args.out:
         out_dir = Path(args.out)
-    elif os.path.isdir(args.video):
+    elif os.path.isdir(args.video) and library.find(args.video) is None:
         die("for a Steam clip folder, give --out with a folder of your choosing")
     else:
-        out_dir = Path(args.video).parent / f"{stem} opening"
+        out_dir = library.work_dir(args.video) / f"{stem} opening"
     out_dir.mkdir(parents=True, exist_ok=True)
     font_path = str(next((p for p in [r"C:\Windows\Fonts\consola.ttf", HERE / "consola.ttf",
                                       "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"]
@@ -968,7 +977,7 @@ def main():
     if os.path.isdir(args.video) and not args.video_out:
         video_out = out_dir / f"{stem} with stats.mp4"
     else:
-        video_out = Path(args.video_out) if args.video_out else Path(args.video).parent / f"{stem} with stats.mp4"
+        video_out = Path(args.video_out) if args.video_out else library.work_dir(args.video) / f"{stem} with stats.mp4"
     print(f"rendering the full copy, stats on {len(windows)} loading screen(s)...")
     timing = render_full(src, info, video_out, windows, vspan, out_dir / "layer_static.png")
     slow = [(w, s, h) for w, (s, h) in zip(windows, timing) if h]

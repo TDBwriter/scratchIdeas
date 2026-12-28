@@ -41,6 +41,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opening_stats as o  # noqa: E402  (shares the template, the FLATLINED reference and the readers)
+import library  # noqa: E402  (where the results go: library.py)
 
 BARS = 12          # brightest an outer strip gets (0-255) and still counts as a menu's black bar
 LOADING = 3.0      # a loading screen's mean brightness stays under this (about 0.1 to 2, counter and all);
@@ -207,9 +208,10 @@ def main():
     ap = argparse.ArgumentParser(description="Cut every menu and inventory screen out of a clip; keep the "
                                              "loading screens and the game overs that lead into them.")
     ap.add_argument("video", help="an MP4")
-    ap.add_argument("--out", help="the cut file (default: '<clip> no menus.mp4' beside the clip)")
-    ap.add_argument("--template", help="the opening template, for the FLATLINED reference (default: beside "
-                                       "the video, else beside this script)")
+    ap.add_argument("--out", help="the cut file (default: '<clip> no menus.mp4' in the library's versions and "
+                                     "tests, else beside the clip)")
+    ap.add_argument("--template", help="the opening template, for the FLATLINED reference (default: the "
+                                       "library's _Templates, else beside the video, else beside this script)")
     ap.add_argument("--check-only", action="store_true", help="find the menus and report; render nothing")
     ap.add_argument("--keep", action="append", default=[], metavar="FROM-TO",
                     help="a stretch never to cut, such as a loading screen with stats read as a menu (repeat it)")
@@ -226,8 +228,8 @@ def main():
     if os.path.isdir(args.video):
         o.die("give an MP4: export the clip from Steam first")
     clip = Path(src)
-    out = Path(args.out) if args.out else clip.with_name(f"{clip.stem} no menus.mp4")
-    work = clip.with_name(f"{clip.stem} menu cut")
+    out = Path(args.out) if args.out else library.work_dir(clip) / f"{clip.stem} no menus.mp4"
+    work = library.work_dir(clip) / f"{clip.stem} menu cut"
     work.mkdir(exist_ok=True)
     font_path = next((p for p in [r"C:\Windows\Fonts\consola.ttf",
                                   "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"] if os.path.exists(p)), "")

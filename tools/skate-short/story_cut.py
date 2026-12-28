@@ -39,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opening_stats as o  # noqa: E402
+import library  # noqa: E402  (where the results go: library.py)
 import vhs_transitions as vhs  # noqa: E402
 
 NVENC = ["-c:v", "hevc_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "constqp",       # no bitrate cap: see
@@ -105,10 +106,12 @@ def main():
     ap.add_argument("--name", help="the story's name (default: '<clip> story'); names the outputs")
     ap.add_argument("--versions", default="wide,vertical", help="wide, vertical, or both (default)")
     ap.add_argument("--vertical-loading", help="the vertical loading screen, from vertical_loading.py "
-                                               "(default: '<clip> vertical loading.mkv' beside the clip)")
+                                               "(default: '<clip> vertical loading.mkv' with the clip's other "
+                                               "versions)")
     ap.add_argument("--loading", metavar="FROM-TO", help="where the loading screen is in the clip (default: "
                                                          "read from the vertical loading screen's .json)")
-    ap.add_argument("--template", help="the template file (default: beside the video, else beside this script)")
+    ap.add_argument("--template", help="the template file (default: the library's _Templates, else beside the video, "
+                                       "else beside this script)")
     ap.add_argument("--max", type=float, default=180.0, help="longest the story may be, seconds (default 180)")
     ap.add_argument("--check-only", action="store_true", help="plan the pieces and joins; render nothing")
     args = ap.parse_args()
@@ -119,7 +122,7 @@ def main():
     o.load_template(o.find_template(args.video, args.template))
     versions = [v.strip() for v in args.versions.split(",") if v.strip()]
     name = args.name or f"{clip.stem.removesuffix(' no menus')} story"
-    work = clip.with_name(f"{name} cut")
+    work = library.work_dir(clip) / f"{name} cut"
     work.mkdir(exist_ok=True)
     src = str(clip)
 
@@ -163,12 +166,12 @@ def main():
         raw = work / f"{name} wide, no transitions.mp4"
         print("rendering the wide version...")
         render(src, segs, raw)
-        final = clip.with_name(f"{name} wide.mp4")
+        final = library.finals_dir(clip) / f"{name} wide.mp4"
         print("adding the VHS glitches...")
         glitch(raw, final, joins)
-        lines.append(f"Wide: {final.name}, {o.hms(o.probe(str(final))['duration'])}")
+        lines.append(f"Wide: {final}, {o.hms(o.probe(str(final))['duration'])}")
     if "vertical" in versions:
-        vload = Path(args.vertical_loading) if args.vertical_loading else clip.with_name(
+        vload = Path(args.vertical_loading) if args.vertical_loading else library.work_dir(clip) / (
             f"{clip.stem.removesuffix(' no menus')} vertical loading.mkv")
         if not vload.exists():
             o.die(f"no vertical loading screen at {vload}. Make it with vertical_loading.py.")

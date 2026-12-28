@@ -43,6 +43,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import opening_stats as o  # noqa: E402
+import library  # noqa: E402  (where the results go: library.py)
 
 W, H = 3440, 1440
 SR = 48000
@@ -399,13 +400,14 @@ def render_transition(src, a_end, b_start, lines, tpl, out_video, out_wav, still
     return n / fps
 
 
-def voice(tpl, folder):
-    """V's line, cut from the clips the template names (looked for beside the video)."""
+def voice(tpl, folders):
+    """V's line, cut from the clips the template names (looked for beside the video, then in the
+    folder Steam saves to)."""
     v = tpl["voice"]
     parts, missing = [], []
     for p in v["pieces"]:
-        f = folder / p["clip"]
-        if not f.exists():
+        f = next((d / p["clip"] for d in folders if (d / p["clip"]).exists()), None)
+        if f is None:
             missing.append(p["clip"])
             continue
         x = pcm(str(f), p["from"], p["to"] - p["from"])
@@ -459,8 +461,10 @@ def main():
                     help="leave the failed take at FROM, pick up the take that succeeds at TO (clip times); repeat")
     ap.add_argument("--suggest", action="store_true", help="find the game overs and suggest FROM-TO for each; render nothing")
     ap.add_argument("--check-only", action="store_true", help="read the stats and write the stills; render no clip")
-    ap.add_argument("--template", help="the template file (default: beside the video, else beside this script)")
-    ap.add_argument("--out", help="the result (default: '<clip> no game overs.mp4' beside the clip)")
+    ap.add_argument("--template", help="the template file (default: the library's _Templates, else beside the video, "
+                                       "else beside this script)")
+    ap.add_argument("--out", help="the result (default: '<clip> no game overs.mp4' in the library's _Finals, "
+                                     "else beside the clip)")
     args = ap.parse_args()
     o.need("ffmpeg"), o.need("ffprobe")
     clip = Path(args.video)
@@ -474,7 +478,7 @@ def main():
     info = o.probe(src)
     if (info["width"], info["height"]) != (W, H):
         o.die(f"this is {info['width']}x{info['height']}; the merge is made for {W}x{H}")
-    work = clip.with_name(f"{clip.stem} merge")
+    work = library.work_dir(clip) / f"{clip.stem} merge"
     work.mkdir(exist_ok=True)
     if args.suggest:
         for s in suggest(src, info, work):
@@ -535,9 +539,11 @@ def main():
         print(f"Check only: the stats and a still of each boot screen are in {work.name}.")
         return
 
-    vo, missing = voice(tpl, clip.parent)
+    folders = library.sources(clip)
+    vo, missing = voice(tpl, folders)
     if missing:
-        print("note: V's line is left out; can't find " + ", ".join(missing) + f" in {clip.parent}")
+        print("note: V's line is left out; can't find " + ", ".join(missing) + " in " +
+              " or ".join(str(d) for d in folders))
     inputs, chains, labels = [], [], []
     norm = "scale=in_range=pc:out_range=pc,format=yuv420p,setparams=range=pc"
     n_in = 0
@@ -578,7 +584,7 @@ def main():
         amap = "[a]"
     else:
         amap = "[amain]"
-    out = Path(args.out) if args.out else clip.with_name(f"{clip.stem} no game overs.mp4")
+    out = Path(args.out) if args.out else library.finals_dir(clip) / f"{clip.stem} no game overs.mp4"
     enc = ENC_NVENC if o.encoder()[1] else ENC_X264
     cmd = (["ffmpeg", "-v", "error", "-stats", "-nostdin", "-y"] + inputs +
            ["-filter_complex", fc, "-map", "[v]", "-map", amap, "-c:a", "aac", "-b:a", "192k",
@@ -592,8 +598,8 @@ def main():
     got = o.probe(str(out))["duration"]
     report["out"] = {"file": str(out), "length": got, "voice_at": vo_at}
     (work / "merges.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
-    print(f"Written: {out.name}, {o.hms(got)}; V's line at " + ", ".join(o.hms(t) for t in vo_at) +
-          f". Stills and merges.json are in {work.name}. The clip is unchanged.")
+    print(f"Written: {out}, {o.hms(got)}; V's line at " + ", ".join(o.hms(t) for t in vo_at) +
+          f". Stills and merges.json are in {work}. The clip is unchanged.")
 
 
 def vhs_time(text):

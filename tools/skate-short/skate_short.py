@@ -41,6 +41,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import library  # noqa: E402  (where the results go: library.py)
+
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
@@ -607,6 +610,25 @@ def merge(ranges):
     return out
 
 
+def read_picks(path):
+    """A picks CSV (from,to,beat) -> [(from, to or None, beat)], in order."""
+    rows = []
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as fh:
+            for r in csv.DictReader(fh):
+                a = parse_time(r["from"])
+                b = parse_time(r["to"]) if (r.get("to") or "").strip() else None
+                rows.append((a, b, (r.get("beat") or "").strip()))
+    except (OSError, KeyError) as e:
+        die(f"can't read the picks {path}: {e}")
+    if not rows:
+        die(f"no pieces in {path}")
+    for (a, b, _), (c, _d, _w) in zip(rows, rows[1:]):
+        if b is None or c < b:
+            die(f"the picks overlap or run out of order at {fmt_time(c)}")
+    return rows
+
+
 def parse_ranges(items, option):
     """FROM-TO items in recording time -> [(from, to)], sorted."""
     out = []
@@ -871,7 +893,49 @@ def work_out(info, path):
              "-r", f"{info['fps']:.3f}"] + (["-c:a", "pcm_s16le"] if info["audio"] else []) + [path])
 
 
-def render_parts(src, info, segs, start, length, crops, punches, slices, total, outdir):
+def parse_insets(items, info):
+    """--inset items -> [(from, to, x, y, w, h, place, width)], times in recording seconds."""
+    places = {"top": 0.2, "center": 0.5, "middle": 0.5, "bottom": 0.8}
+    out = []
+    for item in items:
+        if "=" not in item:
+            die(f"--inset needs FROM-TO=X,Y,W,H@PLACE, got '{item}'")
+        when, what = item.split("=", 1)
+        (t0, t1), = parse_ranges([when], "--inset")
+        bits = what.split("@")
+        try:
+            x, y, w, h = (int(float(v)) for v in bits[0].split(","))
+        except ValueError:
+            die(f"--inset {item}: X,Y,W,H are four numbers")
+        place = bits[1].strip().lower() if len(bits) > 1 else "center"
+        place = places[place] if place in places else float(place)
+        width = int(bits[2]) if len(bits) > 2 else W - 40
+        if x < 0 or y < 0 or x + w > info["width"] or y + h > info["height"]:
+            die(f"--inset {item}: the panel runs off the {info['width']}x{info['height']} frame")
+        out.append((t0, t1, x, y, w, h, place, min(width, W)))
+    return out
+
+
+def inset_chain(insets, a, b, start, src, out, tag):
+    """Filtergraph text laying the insets that fall in this piece (recording a to b) over [src], from the
+    full frame [tag full], as [out]. Returns '' when none do."""
+    mine = [(max(t0, a) - a, min(t1, b) - a, x, y, w, h, place, width)
+            for t0, t1, x, y, w, h, place, width in insets if t0 < b and t1 > a]
+    if not mine:
+        return ""
+    g = f"[{tag}full]split={len(mine)}" + "".join(f"[{tag}s{k}]" for k in range(len(mine))) + ";"
+    below = src
+    for k, (l0, l1, x, y, w, h, place, width) in enumerate(mine):
+        g += f"[{tag}s{k}]crop={w}:{h}:{x}:{y},scale={width}:-2:flags=lanczos,setsar=1[{tag}i{k}];"
+        nxt = out if k == len(mine) - 1 else f"{tag}o{k}"
+        g += (f"[{below}][{tag}i{k}]overlay=x=(main_w-overlay_w)/2:"
+              f"y='max(0,min(main_h-overlay_h,main_h*{place:.3f}-overlay_h/2))':"
+              f"enable='between(t,{l0:.3f},{l1:.3f})'[{nxt}];")
+        below = nxt
+    return g
+
+
+def render_parts(src, info, segs, start, length, crops, punches, slices, total, outdir, insets=()):
     """Pass 1: cut the Short's pieces out of the recording, cropped for the preview
     and whole for the guide, decoding the recording once. Returns the working
     files in the Short's order: [(cropped, whole)] for V's stats opening, the
@@ -888,10 +952,17 @@ def render_parts(src, info, segs, start, length, crops, punches, slices, total, 
               f"[ya]asplit={n}" + "".join(f"[y{i}]" for i in range(n)) + ";")
     for i, (a, b, s) in enumerate(action):
         trim = f"trim=start={a - start:.3f}:end={b - start:.3f},setpts=PTS-STARTPTS"
-        g += f"[c{i}]{trim}[ct{i}];" + window_chain(info, crops, punches, total, f"ct{i}", f"cv{i}", s, b - a, f"p{i}")
+        lay = inset_chain(insets, a, b, start, f"cw{i}", f"cv{i}", f"n{i}")
+        if lay:
+            g += (f"[c{i}]{trim},split=2[ct{i}][n{i}full];" +
+                  window_chain(info, crops, punches, total, f"ct{i}", f"cw{i}", s, b - a, f"p{i}") + lay)
+        else:
+            g += f"[c{i}]{trim}[ct{i}];" + window_chain(info, crops, punches, total, f"ct{i}", f"cv{i}", s, b - a, f"p{i}")
         g += f"[f{i}]{trim}[fv{i}];"
         if audio:
-            atrim = f"atrim=start={a - start:.3f}:end={b - start:.3f},asetpts=PTS-STARTPTS"
+            # A 15 ms fade at each end, so the jump cuts don't click (as story_cut.py does).
+            atrim = (f"atrim=start={a - start:.3f}:end={b - start:.3f},asetpts=PTS-STARTPTS,"
+                     f"afade=t=in:d=0.015,afade=t=out:st={max(0.0, b - a - 0.015):.3f}:d=0.015")
             g += f"[x{i}]{atrim}[ca{i}];[y{i}]{atrim}[fa{i}];"
     if audio:
         g += "".join(f"[cv{i}][ca{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[co][cao];"
@@ -901,7 +972,7 @@ def render_parts(src, info, segs, start, length, crops, punches, slices, total, 
         g += "".join(f"[fv{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[fo]"
     crop_path, full_path = os.path.join(outdir, "_part_action_crop.mkv"), os.path.join(outdir, "_part_action_full.mkv")
     cmd = ["ffmpeg", "-hide_banner", "-nostats", "-y", "-ss", f"{start:.3f}", "-t", f"{length:.3f}",
-           "-i", src, "-filter_complex", g, "-map", "[co]"] + (["-map", "[cao]"] if audio else [])
+           "-i", src] + graph_option(g, outdir, "action") + ["-map", "[co]"] + (["-map", "[cao]"] if audio else [])
     cmd += work_out(info, crop_path) + ["-map", "[fo]"] + (["-map", "[fao]"] if audio else []) + work_out(info, full_path)
     run(cmd)
 
@@ -922,6 +993,17 @@ def render_parts(src, info, segs, start, length, crops, punches, slices, total, 
         run(cmd)
         parts.append((cp, fp))
     return parts
+
+
+def graph_option(graph, outdir, name):
+    """ffmpeg's -filter_complex. A long graph (many pieces and crop moves) goes in a file, read with
+    -/filter_complex, since Windows caps a command line at 32,767 characters."""
+    if len(graph) < 8000:
+        return ["-filter_complex", graph]
+    path = os.path.join(outdir, f"_{name}_graph.txt")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(graph)
+    return ["-/filter_complex", path]
 
 
 def concat_inputs(paths, audio):
@@ -962,8 +1044,8 @@ def render(parts, info, outdir, stem, title_card, scanlines, overlay,
               f"[c][{n + 2}:v]overlay=0:0:shortest=1:enable='{cam_on}'[v]")
     out = os.path.join(outdir, f"{stem}_skate.mp4")
     cmd = (["ffmpeg", "-hide_banner", "-nostats", "-y"] + args +
-           ["-loop", "1", "-i", scanlines, "-loop", "1", "-i", title_card, "-loop", "1", "-i", overlay,
-            "-filter_complex", graph, "-map", "[v]"])
+           ["-loop", "1", "-i", scanlines, "-loop", "1", "-i", title_card, "-loop", "1", "-i", overlay]
+           + graph_option(graph, outdir, "look") + ["-map", "[v]"])
     if info["audio"]:
         cmd += ["-map", "[ka]", "-c:a", "aac", "-b:a", "192k"]
     cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p",
@@ -1065,7 +1147,7 @@ def render_guide(parts, info, segs, total, outdir, stem, marks, crops, punches, 
     cmd = ["ffmpeg", "-hide_banner", "-nostats", "-y"] + args
     for path in paths:
         cmd += ["-loop", "1", "-i", path]
-    cmd += ["-filter_complex", graph, "-map", "[v]"]
+    cmd += graph_option(graph, outdir, "guide") + ["-map", "[v]"]
     if info["audio"]:
         cmd += ["-map", "[ka]", "-c:a", "aac", "-b:a", "160k"]
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
@@ -1102,6 +1184,10 @@ def main():
                          f"1 to {MAX_ZOOM:g} (2 is half the height). TIME=1 or TIME=out comes back out.")
     ap.add_argument("--cut", action="append", default=[], metavar="FROM-TO",
                     help="cut this stretch of the recording out of the Short. Repeat for each.")
+    ap.add_argument("--picks", metavar="CSV",
+                    help="the pieces to keep, one per row: from,to,beat in recording time (an empty 'to' runs "
+                         "to the end), as story_cut.py takes them. Sets --start and --end, and cuts everything "
+                         "between the pieces.")
     ap.add_argument("--keep-menus", action="store_true",
                     help="keep the menus in. By default every menu (black bars down both sides on an "
                          "ultrawide recording) is cut.")
@@ -1133,15 +1219,34 @@ def main():
     ap.add_argument("--black-share", type=float, default=0.92, help="share of the frame that must be dark, 0-1")
     ap.add_argument("--crf", type=int, default=18, help="video quality, lower is better (default 18)")
     ap.add_argument("--font", help="a .ttf font file for the title card and overlay")
-    ap.add_argument("--out", help="output folder (default: a folder next to the video)")
+    ap.add_argument("--inset", action="append", default=[], metavar="FROM-TO=X,Y,W,H@PLACE[@WIDTH]",
+                    help="lay a panel of the full frame into the Short, scaled: a shard, so all of it is "
+                         "readable, or the scanner's DATA panel, under the ganger V is tagging. FROM-TO in "
+                         "recording time; X,Y,W,H the panel in the recording's pixels; PLACE where its middle "
+                         "sits, top to bottom of the Short, 0 to 1 (or top, center, bottom); WIDTH its width in "
+                         "the Short, in pixels (default 1040, the whole width less a margin). Repeat for each.")
+    ap.add_argument("--number", type=int,
+                    help="with --series: the number to give the finished Short, replacing the file of that "
+                         "number (for a redo), instead of the next one")
+    ap.add_argument("--series", help="the series the finished Short goes in, such as Gangers or StreetVignette: "
+                                     "the Short is moved into the library's _Finals as the next in it, "
+                                     "545R-<series>-<NNN>.mp4")
+    ap.add_argument("--out", help="output folder (default: '<mission>_skate-short' in the library's versions "
+                                     "and tests, else next to the video)")
     args = ap.parse_args()
 
     need("ffmpeg")
     need("ffprobe")
     src = resolve_input(args.video)
     info = probe(src)
-    start = parse_time(args.start) if args.start else 0.0
-    end = parse_time(args.end) if args.end else info["duration"]
+    picks = read_picks(args.picks) if args.picks else []
+    if picks and (args.start or args.end):
+        die("give --picks or --start and --end, not both")
+    start = picks[0][0] if picks else parse_time(args.start) if args.start else 0.0
+    if picks:
+        end = picks[-1][1] if picks[-1][1] is not None else info["duration"]
+    else:
+        end = parse_time(args.end) if args.end else info["duration"]
     if info["duration"] and end > info["duration"] + 0.5:
         die(f"--end {fmt_time(end)} is past the recording's end ({fmt_time(info['duration'])}).")
     if end <= start:
@@ -1150,6 +1255,8 @@ def main():
     crops_in = parse_crops(args.crop, start, end)        # seconds after --start, for now
     punches_in = parse_punches(args.punch, start, end)
     manual_cuts = parse_ranges(args.cut, "--cut")
+    insets = parse_insets(args.inset, info)
+    manual_cuts += [(b, c) for (_a, b, _w), (c, _d, _x) in zip(picks, picks[1:]) if c > b]
     spans = {}
     for option, value in (("--stats", args.stats), ("--stats-open", args.stats_open),
                           ("--stats-close", args.stats_close)):
@@ -1163,7 +1270,7 @@ def main():
     slices = parse_slices(args.stats_slices)
 
     stem = re.sub(r"[^A-Za-z0-9]+", "-", args.mission).strip("-").lower() or "short"
-    base = os.path.dirname(os.path.abspath(args.video.rstrip("/\\")))
+    base = str(library.work_dir(args.video))
     outdir = os.path.abspath(args.out or os.path.join(base, f"{stem}_skate-short"))
     os.makedirs(outdir, exist_ok=True)
     report = [f"Short: {args.mission}", f"Recording: {src}",
@@ -1297,14 +1404,23 @@ def main():
         bounds = [t for t, _ in marks] + [total]
         fisheye = [(marks[i][0], bounds[i + 1]) for i in range(len(marks)) if marks[i][1] in names]
         loading = (to_short(segs, loading_src[0]), to_short(segs, loading_src[1])) if loading_src else None
-        parts = render_parts(src, info, segs, start, length, crops, punches, slices, total, outdir)
+        parts = render_parts(src, info, segs, start, length, crops, punches, slices, total, outdir, insets)
         guide = render_guide(parts, info, segs, total, outdir, stem, marks, crops, punches, removed, args.font)
         report += [f"Guide for Resolve (the whole frame, the red window, phases, cuts, timecode): {guide}"]
         if not args.no_preview:
             out = render(parts, info, outdir, stem, title_card, scanlines, overlay,
                          loading, marks, fisheye, jump_cuts(segs), not args.no_glitch, args.crf)
-            report += [f"Preview of the Short, rendered: {out}"]
-        for part in {p for pair in parts for p in pair}:
+            if args.series:
+                final = library.next_final(args.video, args.series, args.number)
+                if final is None:
+                    report += [f"No library found, so --series is ignored. Preview of the Short, rendered: {out}"]
+                else:
+                    os.replace(out, final)
+                    report += [f"The Short, rendered and moved into _Finals: {final}"]
+            else:
+                report += [f"Preview of the Short, rendered: {out}"]
+        graphs = [os.path.join(outdir, f"_{n}_graph.txt") for n in ("action", "look", "guide")]
+        for part in {p for pair in parts for p in pair} | set(graphs):
             try:
                 os.remove(part)
             except OSError:

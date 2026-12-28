@@ -37,6 +37,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opening_stats as o  # noqa: E402  (shares probe, hms, the encoder choice)
+import library  # noqa: E402  (where the results go: library.py)
 
 
 def parse_time(text):
@@ -76,7 +77,7 @@ def menu_cut_joins(clip, report_path=None):
     """Where each menu cut landed in the cut version: {cut number: seconds}."""
     if report_path is None:
         stem = clip.stem[:-len(" no menus")] if clip.stem.endswith(" no menus") else clip.stem
-        report_path = clip.with_name(f"{stem} menu cut") / "report.json"
+        report_path = library.work_dir(clip) / f"{stem} menu cut" / "report.json"
     if not Path(report_path).exists():
         o.die(f"--cut needs the menu cut's report, and there's none at {report_path}. "
               "Give it with --menu-report.")
@@ -141,7 +142,8 @@ def main():
     ap.add_argument("--before", type=float, default=0.12, help="glitch seconds before each cut (default 0.12)")
     ap.add_argument("--after", type=float, default=0.18, help="glitch seconds after each cut (default 0.18)")
     ap.add_argument("--check-only", action="store_true", help="list where the transitions go; render nothing")
-    ap.add_argument("--out", help="the result (default: '<clip> transitions.mp4' beside the clip)")
+    ap.add_argument("--out", help="the result (default: '<clip> transitions.mp4' in the library's _Finals, "
+                                     "else beside the clip)")
     args = ap.parse_args()
     o.need("ffmpeg"), o.need("ffprobe")
     clip = Path(args.video)
@@ -182,19 +184,20 @@ def main():
         else:
             kept.append((t, why))
 
-    out = Path(args.out) if args.out else clip.with_name(f"{clip.stem} transitions.mp4")
+    out = Path(args.out) if args.out else library.finals_dir(clip) / f"{clip.stem} transitions.mp4"
+    listing = library.work_dir(clip) / f"{clip.stem} transitions.csv" if not args.out else out.with_suffix(".csv")
     lines = [f"{clip.name}: {len(kept)} transition(s)"]
     lines += [f"  {o.hms(t)}  {why}" for t, why in kept]
     lines += [f"Note: {n}" for n in notes]
-    with open(out.with_suffix(".csv"), "w", newline="", encoding="utf-8") as fh:
+    with open(listing, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["cut at", "seconds", "from", "glitch from", "glitch to"])
         for t, why in kept:
             w.writerow([o.hms(t), f"{t:.3f}", why, o.hms(max(0, t - args.before)), o.hms(t + args.after)])
     if args.check_only:
-        lines.append(f"Check only: nothing rendered. The list is in {out.with_suffix('.csv').name}.")
+        lines.append(f"Check only: nothing rendered. The list is in {listing}.")
     else:
-        band = out.with_name("_tracking_band.png")
+        band = listing.with_name("_tracking_band.png")
         band_png(band, info["width"], info["height"])
         print(f"rendering {len(kept)} transition(s)...")
         render(src, info, out, [t for t, _ in kept], args.before, args.after, band)

@@ -5,7 +5,7 @@ description: Put a VHS glitch and tape static on the cuts the user picks in a Cy
 
 # VHS Transitions
 
-Step 4 of the clip pipeline: after the `opening-stats` skill has accepted and populated the clip, the user has trimmed it, and `menu-cut` has taken the menus out. The tool is `tools/skate-short/vhs_transitions.py`; `tools/README.md` has the details. The glitch is the treatment's (`cyberpunk2077ShortsTreatment.md`): the colors split, tape static washes over the picture, and a bright tracking line rolls down the frame, for a moment either side of each cut. The sound isn't touched. A story cut (the `story-cut` skill) puts the same glitch on every one of its joins itself.
+Step 4 of the clip pipeline: after the `opening-theme` skill has checked and populated the clip, the user has trimmed it, and `menu-cut` has taken the menus out. The tool is `tools/skate-short/vhs_transitions.py`; `tools/README.md` has the details. The glitch is the treatment's (`cyberpunk2077ShortsTreatment.md`): the colors split, tape static washes over the picture, and a bright tracking line rolls down the frame, for a moment either side of each cut. The sound isn't touched. A story cut (the `story-cut` skill) puts the same glitch on every one of its joins itself.
 
 ## What you need
 
@@ -13,9 +13,9 @@ Step 4 of the clip pipeline: after the `opening-stats` skill has accepted and po
 - **The cuts to glitch,** any of three ways, mixed as the user likes:
   - times in the clip (`--at 1:12`);
   - a marker EDL exported from Resolve (`--markers <file>`; Timelines > Export > Timeline Markers to EDL, from a timeline holding the clip from its start);
-  - the menu cut's own cut numbers (`--cut 2,5,7`), from its `cuts.jpg` and report, which the tool finds beside the clip.
+  - the menu cut's own cut numbers (`--cut 2,5,7`), from its `cuts.jpg` and report, which the tool finds with the clip's other versions in the library's `_Versions and tests`.
 
-If the clip hasn't been through `opening-stats`, say so and run that first; if it rejects the clip, stop.
+If the clip hasn't been through `opening-theme`, say so and run that first; if it warns that elements are missing, pass the warning on and carry on.
 
 ## Steps
 
@@ -27,7 +27,7 @@ If the clip hasn't been through `opening-stats`, say so and run that first; if i
 
    Show the user the list: each cut's time and where it came from, and any notes (a pick outside the clip, a menu cut at the very start or end with no join, two picks merged because they overlap).
 
-2. **Render.** The same command without `--check-only`. It writes `<clip> transitions.mp4` beside the clip, and a CSV of the transitions. Report the new file's length against the clip's; they should match.
+2. **Render.** The same command without `--check-only`. It writes `<clip> transitions.mp4` in the library's `_Finals` (`545R-LoChrome` in the Videos folder), and a CSV of the transitions in `_Versions and tests`. Report the new file's length against the clip's; they should match.
 
 ## Limits
 

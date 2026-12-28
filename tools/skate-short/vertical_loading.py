@@ -33,6 +33,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opening_stats as o  # noqa: E402  (the template, the readers, the element cutters)
+import library  # noqa: E402  (where the results go: library.py)
 
 
 def ramp(t, a, b):
@@ -79,7 +80,7 @@ def find_turn(src, span, period, box):
             if best is None or d < best[0]:
                 best = (d, float(t[i]), float(t[j]))
     if best is None:
-        o.die(f"V's turn ({a:.1f} to {b:.1f} s) is shorter than one full turn ({period[0]:g} s)")
+        return None   # no full turn: the caller holds V still (the opening's rule for an era with no turn)
     return best[1], best[2], best[0]
 
 
@@ -148,14 +149,20 @@ def stream(cmd, w, h):
 def main():
     ap = argparse.ArgumentParser(description="Build the vertical (9:16) loading screen from a clip's own menus.")
     ap.add_argument("video", help="the clip with its menus in (the one opening_stats.py checked)")
-    ap.add_argument("--report", help="opening_stats.py's report.json (default: '<clip> opening/report.json')")
+    ap.add_argument("--report", help="opening_stats.py's report.json (default: '<clip> opening/report.json' with "
+                                        "the clip's other versions)")
     ap.add_argument("--loading", metavar="FROM-TO",
                     help="the loading screen to fill, in seconds (default: the first one after a game over, "
                          "from the report)")
     ap.add_argument("--bar-from", help="the clip to take the live loading bar from (default: the same clip); "
                                        "it must have the loading screen at the same time")
-    ap.add_argument("--template", help="the template file (default: beside the video, else beside this script)")
-    ap.add_argument("--out", help="the result (default: '<clip> vertical loading.mkv' beside the clip)")
+    ap.add_argument("--template", help="the template file (default: the library's _Templates, else beside the video, "
+                                       "else beside this script)")
+    ap.add_argument("--still", type=float, metavar="TIME",
+                    help="hold V still, from the frame at TIME in V's box, instead of turning; used on its own "
+                         "when the clip has no full turn (the opening's rule for an era with no turn)")
+    ap.add_argument("--out", help="the result (default: '<clip> vertical loading.mkv' in the library's "
+                                     "versions and tests, else beside the clip)")
     args = ap.parse_args()
     o.need("ffmpeg"), o.need("ffprobe")
     clip = Path(args.video)
@@ -166,7 +173,7 @@ def main():
     if "vertical" not in o.T:
         o.die(f"the template {tpath} has no 'vertical' section")
     V = o.T["vertical"]
-    rpath = Path(args.report) if args.report else clip.with_name(f"{clip.stem} opening") / "report.json"
+    rpath = Path(args.report) if args.report else library.work_dir(clip) / f"{clip.stem} opening" / "report.json"
     if not rpath.exists():
         o.die(f"no opening report at {rpath}. Run opening_stats.py --check-only on the clip first.")
     rep = json.loads(rpath.read_text(encoding="utf-8"))
@@ -258,7 +265,17 @@ def main():
     # equipment screen, where a turn by hand is slower than the preview's.
     source = rep.get("turn_source") or "preview"
     period = V["turn"].get("period_equipment", V["turn"]["period"]) if source == "equipment" else V["turn"]["period"]
-    t0, t1, miss = find_turn(src, span, period, o.v_box(source))
+    turn = None if args.still is not None else find_turn(src, span, period, o.v_box(source))
+    still = args.still
+    if turn is None and still is None:
+        still = (span[0] + span[1]) / 2
+        notes.append(f"V's turn ({span[0]:.1f} to {span[1]:.1f} s) is shorter than one full turn: V held still "
+                     f"from {still:.2f} s")
+        print("warning:", notes[-1])
+    if still is not None:
+        t0, t1, miss = still, still + 0.1, 0.0
+    else:
+        t0, t1, miss = turn
     k_slow = T / (t1 - t0)
     vs = V["turn"]["scale"]
     VW, VH = round((o.V_CROP[2] - o.V_CROP[0]) * vs), round((o.V_CROP[3] - o.V_CROP[1]) * vs)
@@ -272,13 +289,14 @@ def main():
     vcmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{t0:.3f}", "-t", f"{t1 - t0:.3f}", "-i", src, "-an", "-vf",
             f"{o.v_filter(source)},"
             f"scale={VW}:{VH}:flags=lanczos,colorlevels=rimin={bl}:gimin={bl}:bimin={bl},"
-            f"setpts=PTS*{k_slow:.6f},{smooth}tpad=stop_mode=clone:stop_duration=1",
+            + (f"loop=loop=-1:size=1,fps={FPS}" if still is not None else
+               f"setpts=PTS*{k_slow:.6f},{smooth}tpad=stop_mode=clone:stop_duration=1"),
             "-frames:v", str(N), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     bcmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{L0:.6f}", "-t", f"{T:.6f}", "-i", bar_src, "-an", "-vf",
             f"crop={o.COUNTER[2] - o.COUNTER[0]}:{o.COUNTER[3] - o.COUNTER[1]}:{o.COUNTER[0]}:{o.COUNTER[1]},"
             f"scale={BW}:{BH}:flags=lanczos,fps={FPS},tpad=stop_mode=clone:stop_duration=1",
             "-frames:v", str(N), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
-    out = Path(args.out) if args.out else clip.with_name(f"{clip.stem} vertical loading.mkv")
+    out = Path(args.out) if args.out else library.work_dir(clip) / f"{clip.stem} vertical loading.mkv"
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                             "-s", f"{CW}x{CH}", "-r", str(FPS), "-i", "-", "-c:v", "ffv1", "-pix_fmt", "bgr0",
                             str(out)], stdin=subprocess.PIPE)
