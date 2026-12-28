@@ -115,3 +115,14 @@ Still built for a solo developer: 2D portraits, illustrated replays and slick UI
 - **Business model:** free with paid seasons, a season pass, cosmetics?
 - **Art direction:** what style of portraits, and how animated is the base?
 - **How soft is neglect?** Can a neglected crew member walk out (and be won back)?
+
+## Where We Left Off
+
+Status as of December 2026: the design is captured in this doc, and no code has been written yet.
+
+Recommendations on the table (not yet decided):
+
+- **Build approach:** a React + TypeScript web app that installs on the phone (PWA). The game is mostly UI, timers and text, so there are no app-store hurdles and the terminal look is easy in CSS. Godot or Unity is overkill without 3D or real-time combat.
+- **First piece:** the core data model. Crew, gear, base, territory, missions and seasons all need to share one generic structure, with season packs mapping their own names and meters onto it. Draft it with a sample of Season 1 runners, gear and gigs to sanity-check the upgrade paths before building screens.
+
+To resume: open this file in a new session on the `Fixer` branch and say which of the open questions above you want to settle, or "start the data model".
